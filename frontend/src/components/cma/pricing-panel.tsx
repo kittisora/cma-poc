@@ -1,8 +1,8 @@
 "use client";
 
 import { Plus, Trash01 } from "@untitledui/icons";
-import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Badge } from "@/components/base/badges/badges";
+import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Input } from "@/components/base/input/input";
@@ -47,7 +47,13 @@ export function PricingPanel(p: Props) {
                     <InputNumber
                         key={`${s.pin}-${s.total_finished_sf}`}
                         label="Total finished sq ft"
-                        hint={s.planned?.includes("total_finished_sf") ? "From the planned house (edit it on the subject card)" : "From the listing (agent input)"}
+                        hint={
+                            s.planned?.includes("total_finished_sf")
+                                ? "From the planned house (edit it on the subject card)"
+                                : s.total_finished_source?.startsWith("county records")
+                                  ? "County: above-grade + finished basement. Type the listing figure to replace it."
+                                  : (s.total_finished_source ?? "From the listing (agent input)")
+                        }
                         isReadOnly={s.planned?.includes("total_finished_sf")}
                         placeholder="not in county records"
                         minValue={100}
@@ -66,7 +72,11 @@ export function PricingPanel(p: Props) {
                 <RadioGroup aria-label="Headline method" value={p.primaryBasis} onChange={(x) => p.setPrimaryBasis(x as PrimaryBasis)}>
                     <RadioButton value="auto" label="Automatic" hint="Total finished $/sf when the subject and all comps have it; otherwise above-grade." />
                     <RadioButton value="above_grade" label="Above-grade $/sf" hint="County SFLA for the subject and comps." />
-                    <RadioButton value="total_finished" label="Total finished $/sf" hint="Workbook method; needs listing data." />
+                    <RadioButton
+                        value="total_finished"
+                        label="Total finished $/sf"
+                        hint="Workbook method: above-grade + finished basement (county, unless listing figures are entered)."
+                    />
                 </RadioGroup>
                 <div className="flex flex-wrap items-end gap-4">
                     <div className="flex flex-col gap-1.5">
@@ -106,7 +116,13 @@ export function PricingPanel(p: Props) {
                 )}
                 {p.adjustments.map((a, i) => (
                     <div key={i} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2 sm:grid-cols-[1fr_9rem_6rem_1fr_auto]" data-testid="adjustment-row">
-                        <Input label={i === 0 ? "Label" : undefined} aria-label="Adjustment label" size="sm" value={a.label} onChange={(x) => updateAdj(i, { label: x })} />
+                        <Input
+                            label={i === 0 ? "Label" : undefined}
+                            aria-label="Adjustment label"
+                            size="sm"
+                            value={a.label}
+                            onChange={(x) => updateAdj(i, { label: x })}
+                        />
                         <InputNumber
                             label={i === 0 ? "Amount" : undefined}
                             aria-label="Adjustment amount in dollars"
@@ -145,7 +161,12 @@ export function PricingPanel(p: Props) {
                     </div>
                 ))}
                 <div>
-                    <Button size="sm" color="secondary" iconLeading={Plus} onClick={() => p.setAdjustments([...p.adjustments, { label: "Garage/ADU", amount: 0, note: "" }])}>
+                    <Button
+                        size="sm"
+                        color="secondary"
+                        iconLeading={Plus}
+                        onClick={() => p.setAdjustments([...p.adjustments, { label: "Garage/ADU", amount: 0, note: "" }])}
+                    >
                         Add adjustment
                     </Button>
                 </div>

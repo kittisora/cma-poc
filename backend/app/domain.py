@@ -45,6 +45,8 @@ class PropertyFacts:
     basement_garage_cars: int | None = None
     garage: bool | None = None  # True = county shows a garage; None = not recorded
     garage_evidence: str | None = None
+    # car spaces: basement garage cars, or attached garage area at ~250 sf a car; None = not recorded
+    garage_cars: int | None = None
     condition: str | None = None
     grade: str | None = None
     exterior_wall: str | None = None
@@ -80,8 +82,19 @@ class PropertyFacts:
             return None
         return self.basement.strip().lower() not in ("none", "")
 
+    @property
+    def county_total_finished_sf(self) -> int | None:
+        """Total finished area from county records: above-grade living area + finished basement (rec room).
+
+        The workbook's "total finished" includes a finished basement; county records keep the two apart,
+        so this adds them. None when above-grade area is not recorded."""
+        if not self.above_grade_sf:
+            return None
+        return self.above_grade_sf + (self.rec_room_sf or 0)
+
     def to_dict(self) -> dict:
         d = asdict(self)
+        d["county_total_finished_sf"] = self.county_total_finished_sf
         d["baths"] = self.baths
         d["baths_label"] = self.baths_label
         d["has_basement"] = self.has_basement

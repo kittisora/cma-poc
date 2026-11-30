@@ -265,17 +265,27 @@ def permit_stage_by_pin(session: Session) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------- property
-def _garage_from(additions: list[DwellingAddition], dwelling: Dwelling | None) -> tuple[bool | None, str | None]:
-    found = []
+SF_PER_GARAGE_CAR = 250  # a typical garage bay; county additions record garage area, not cars
+
+
+def _garage_from(additions: list[DwellingAddition], dwelling: Dwelling | None) -> tuple[bool | None, str | None, int | None]:
+    """(garage recorded?, evidence, car spaces). Cars come from the basement-garage count, or the
+    attached-garage area at about 250 sf a car."""
+    found, cars = [], 0
     for a in additions:
         for desc in (a.lower_desc, a.first_desc, a.second_desc, a.third_desc):
-            if desc and ("GARAGE" in desc.upper() or "CARPORT" in desc.upper()):
+            if desc and "GARAGE" in desc.upper():
+                found.append(f"{desc.title()}{f' ({a.area_sf:,} sf)' if a.area_sf else ''}")
+                if a.area_sf:
+                    cars += max(1, min(4, round(a.area_sf / SF_PER_GARAGE_CAR)))
+            elif desc and "CARPORT" in desc.upper():
                 found.append(f"{desc.title()}{f' ({a.area_sf:,} sf)' if a.area_sf else ''}")
     if dwelling and dwelling.basement_garage_cars:
         found.append(f"Basement garage ({dwelling.basement_garage_cars}-car)")
+        cars += dwelling.basement_garage_cars
     if found:
-        return True, "; ".join(dict.fromkeys(found))
-    return None, None
+        return True, "; ".join(dict.fromkeys(found)), (min(cars, 6) or None)
+    return None, None, None
 
 
 def load_inputs(session: Session, pins: Iterable[str]) -> dict[str, dict[str, dict]]:
@@ -291,7 +301,7 @@ def load_inputs(session: Session, pins: Iterable[str]) -> dict[str, dict[str, di
 def build_facts(parcel: Parcel, dwellings: list[Dwelling], additions: list[DwellingAddition],
                 address: Address | None, inputs: dict[str, dict]) -> PropertyFacts:
     primary = max(dwellings, key=lambda d: (d.above_grade_sf or 0, d.year_built or 0)) if dwellings else None
-    garage, garage_ev = _garage_from(additions, primary)
+    garage, garage_ev, garage_cars = _garage_from(additions, primary)
     f = PropertyFacts(
         pin=parcel.pin, address=parcel.primary_address, city=address.city if address else None,
         zip=parcel.zip, lat=parcel.lat, lon=parcel.lon, property_type=parcel.property_type,
@@ -299,6 +309,7 @@ def build_facts(parcel: Parcel, dwellings: list[Dwelling], additions: list[Dwell
         block=parse_block(parcel.legal_description), legal_description=parcel.legal_description, lot_sf=parcel.lot_sf, lot_acres=parcel.lot_acres,
         assessed_total=parcel.assessed_total, assessed_tax_year=parcel.assessed_tax_year,
         tax_year=parcel.tax_year, dwelling_count=len(dwellings), garage=garage, garage_evidence=garage_ev,
+        garage_cars=garage_cars,
     )
     if primary:
         for attr in ("style", "year_built", "effective_year", "year_remodeled", "beds", "full_baths",
@@ -448,7 +459,7 @@ def dwelling_choices(session: Session) -> dict:
                                .order_by(func.count().desc()))
         return [v for v, n in rows if n >= 5]
     return {"styles": common(Dwelling.style), "basements": common(Dwelling.basement),
-            "conditions": ["Poor", "Fair", "Average", "Average Plus", "Good", "Very Good", "Excellent"]}
+            "conditions": ["Poor", "Fair", "Average", "Average Plus", "Good", "Very Good", "Excellent", "Newly Built"]}
 
 
 def get_setting(session: Session, key: str) -> dict | None:

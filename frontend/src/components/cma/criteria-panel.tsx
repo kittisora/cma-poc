@@ -10,6 +10,7 @@ import { Toggle } from "@/components/base/toggle/toggle";
 import type { Criteria, Meta, Property, Weights } from "@/lib/types";
 import { LookbackPicker } from "./lookback-picker";
 import { ScopePicker } from "./scope-picker";
+import { YearBuiltFilter } from "./year-built-filter";
 
 const WEIGHT_LABELS: Record<keyof Weights, string> = {
     distance: "Distance",
@@ -66,6 +67,12 @@ export function CriteriaPanel({ criteria: c, meta, subject, onChange, onReset }:
                 <legend className="mb-1 text-sm font-semibold text-primary">Eligibility rules</legend>
                 <ScopePicker value={c.area_scope} radiusMiles={c.max_distance_miles} subject={subject} onChange={(area_scope) => set({ area_scope })} />
                 <LookbackPicker months={c.lookback_months} onChange={(lookback_months) => set({ lookback_months })} />
+                <YearBuiltFilter
+                    min={c.year_built_min}
+                    max={c.year_built_max}
+                    subjectYear={subject?.year_built}
+                    onChange={(year_built_min, year_built_max) => set({ year_built_min, year_built_max })}
+                />
                 <div className="grid grid-cols-2 gap-4">
                     <InputNumber
                         label="Radius (miles)"
@@ -77,7 +84,13 @@ export function CriteriaPanel({ criteria: c, meta, subject, onChange, onReset }:
                         value={c.max_distance_miles}
                         onChange={(n) => set({ max_distance_miles: num(n, 1) })}
                     />
-                    <InputNumber label="Look-back (months)" minValue={1} maxValue={60} value={c.lookback_months} onChange={(n) => set({ lookback_months: num(n, 12) })} />
+                    <InputNumber
+                        label="Look-back (months)"
+                        minValue={1}
+                        maxValue={60}
+                        value={c.lookback_months}
+                        onChange={(n) => set({ lookback_months: num(n, 12) })}
+                    />
                     <InputNumber label="Comps to select" minValue={1} maxValue={25} value={c.max_results} onChange={(n) => set({ max_results: num(n, 5) })} />
                     <InputNumber label="Minimum comps" minValue={1} maxValue={10} value={c.min_comps} onChange={(n) => set({ min_comps: num(n, 3) })} />
                     <InputNumber

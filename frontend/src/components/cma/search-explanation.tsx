@@ -8,32 +8,39 @@ import type { Analysis, AreaScope, Hint } from "@/lib/types";
 import { Callout } from "./callout";
 import { LookbackPicker } from "./lookback-picker";
 import { ScopePicker } from "./scope-picker";
+import { YearBuiltFilter } from "./year-built-filter";
 
 interface Props {
     a: Analysis;
     onApplyHint: (h: Hint) => void;
     onScope: (s: AreaScope) => void;
     onLookback: (months: number) => void;
+    onYearBuilt: (min: number | null, max: number | null) => void;
 }
 
-export function SearchExplanation({ a, onApplyHint, onScope, onLookback }: Props) {
+/** "Find comparable sales": where and when comps may come from, and what each rule removed. */
+export function SearchExplanation({ a, onApplyHint, onScope, onLookback, onYearBuilt }: Props) {
     const s = a.search;
     const [open, setOpen] = useState(false);
     const removed = s.funnel.filter((f) => f.removed > 0);
 
     return (
         <section aria-labelledby="funnel-heading" className="flex flex-col gap-3 rounded-xl bg-primary p-5 shadow-xs ring-1 ring-secondary">
-            <div className="flex flex-wrap items-center gap-2">
-                <h3 id="funnel-heading" className="flex-1 text-sm font-semibold text-primary">
-                    {s.eligible_count} eligible of {s.pool_count} recorded transfers {s.scope_label}, {s.window_start} to {a.valuation_date}
-                </h3>
+            <div className="flex flex-wrap items-start gap-2">
+                <div className="flex flex-1 flex-col gap-0.5">
+                    <h2 className="text-md font-semibold text-primary">Find comparable sales</h2>
+                    <p id="funnel-heading" className="text-sm text-tertiary">
+                        {s.eligible_count} eligible of {s.pool_count} recorded transfers {s.scope_label}, {s.window_start} to {a.valuation_date}
+                    </p>
+                </div>
                 <Badge type="pill-color" color={s.insufficient ? "error" : s.limited ? "warning" : "success"} size="sm">
                     {s.insufficient ? "Below minimum" : s.limited ? "Limited" : "Enough comps"}
                 </Badge>
             </div>
-            <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
                 <ScopePicker value={a.criteria.area_scope} radiusMiles={a.criteria.max_distance_miles} subject={a.subject} onChange={onScope} />
                 <LookbackPicker months={a.criteria.lookback_months} onChange={onLookback} />
+                <YearBuiltFilter min={a.criteria.year_built_min} max={a.criteria.year_built_max} subjectYear={a.subject.year_built} onChange={onYearBuilt} />
             </div>
             {s.later_sales_excluded > 0 && (
                 <p className="text-xs text-tertiary">{s.later_sales_excluded} sale(s) recorded after the valuation date were excluded.</p>

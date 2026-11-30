@@ -33,6 +33,9 @@ export interface Criteria {
   same_property_type: boolean;
   exclude_multi_parcel: boolean;
   living_area_tolerance_pct: number | null;
+  /** Only comps built in this range (null = any year). */
+  year_built_min: number | null;
+  year_built_max: number | null;
   weights: Weights;
 }
 
@@ -149,6 +152,9 @@ export interface Property {
   land_use: string | null;
   subdivision: string | null;
   block: string | null;
+  garage_cars: number | null;
+  /** Above-grade + finished basement from county records. */
+  county_total_finished_sf: number | null;
   /** Fields replaced by the agent's planned-house description. */
   planned: string[];
   style: string | null;
@@ -357,6 +363,10 @@ export interface SubjectPlan {
   style?: string | null;
   condition?: string | null;
   basement?: string | null;
+  /** Finished area below grade; adds to total finished sq ft (and so to the price). */
+  finished_basement_sf?: number | null;
+  /** Garage car spaces; 0 = no garage. */
+  garage_cars?: number | null;
   note?: string | null;
 }
 

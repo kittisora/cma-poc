@@ -49,12 +49,16 @@ class SubjectPlan(BaseModel):
     style: str | None = Field(None, max_length=60)
     condition: str | None = Field(None, max_length=40)
     basement: str | None = Field(None, max_length=60)  # e.g. "Full" or "None"
+    finished_basement_sf: int | None = Field(None, ge=0, le=15000)  # adds to total finished area
+    garage_cars: int | None = Field(None, ge=0, le=6)  # 0 = no garage
     note: str | None = Field(None, max_length=300)
 
 
 PLAN_LABELS = {"property_type": "Property type", "beds": "Bedrooms", "full_baths": "Full baths", "half_baths": "Half baths",
                "above_grade_sf": "Above-grade living area", "total_finished_sf": "Total finished area",
-               "year_built": "Year built", "style": "Style", "condition": "Condition", "basement": "Basement"}
+               "year_built": "Year built", "style": "Style", "condition": "Condition", "basement": "Basement",
+               "finished_basement_sf": "Finished basement area", "garage_cars": "Garage"}
+COUNTY_TF_SOURCE = "county records: above-grade + finished basement"
 PLAN_SOURCE = "planned house (agent input)"
 
 
@@ -69,16 +73,37 @@ def apply_plan(subject: PropertyFacts, plan: SubjectPlan | None) -> dict | None:
             v = v.strip() or None
         if v is None:
             continue
-        replaced[f] = getattr(subject, f)
-        setattr(subject, f, v)
+        if f == "finished_basement_sf":
+            replaced[f] = subject.rec_room_sf
+            subject.rec_room_sf = v
+        else:
+            replaced[f] = getattr(subject, f)
+            setattr(subject, f, v)
         subject.planned.append(f)
     if not replaced:
         return None
+    if "garage_cars" in replaced:
+        n = subject.garage_cars
+        replaced["garage_evidence"], replaced["garage"] = subject.garage_evidence, subject.garage
+        subject.garage = n > 0
+        subject.garage_evidence = f"{n}-car garage (planned)" if n else "No garage (planned)"
+    if (subject.basement or "").strip().lower() == "none" and "finished_basement_sf" not in replaced:
+        replaced["finished_basement_sf"] = subject.rec_room_sf
+        subject.rec_room_sf = 0  # no basement, so nothing finished below grade
     if "total_finished_sf" in replaced:
         subject.total_finished_source = PLAN_SOURCE
+    elif replaced.keys() & {"above_grade_sf", "finished_basement_sf", "basement"} and subject.county_total_finished_sf:
+        # a planned house's total finished area follows its planned above-grade area and basement finish
+        replaced["total_finished_sf"] = subject.total_finished_sf
+        subject.total_finished_sf = subject.county_total_finished_sf
+        subject.total_finished_source = f"{PLAN_SOURCE}: above-grade + finished basement"
+    if "finished_basement_sf" in replaced:
+        replaced["rec_room_sf"] = replaced["finished_basement_sf"]  # the same value under the property's own name
     if "year_built" in replaced:
         subject.year_remodeled = None  # a remodel date belongs to the house on record
-    changes = ", ".join(f"{PLAN_LABELS[f].lower()} {getattr(subject, f)}" for f in replaced)
+    shown = {"finished_basement_sf": lambda: subject.rec_room_sf, "garage_cars": lambda: f"{subject.garage_cars}-car"}
+    changes = ", ".join(f"{PLAN_LABELS[f].lower()} {shown[f]() if f in shown else getattr(subject, f)}"
+                        for f in replaced if f in PLAN_LABELS and f in subject.planned)
     subject.notes.insert(0, f"Planned house (agent input): {changes}. Comps are ranked and priced against these "
                             "values, not the county record of the current house.")
     subject.sources.append(SourceRef("Agent input", "planned house: " + changes + (f" ({plan.note})" if plan.note else ""),
@@ -144,6 +169,8 @@ def _comp_total_finished(req: CMARequest, sale: SaleFacts, prop: PropertyFacts) 
         return prop.total_finished_sf, prop.total_finished_source
     if sale.total_finished_sf:
         return sale.total_finished_sf, "listing data"
+    if prop.county_total_finished_sf:
+        return prop.county_total_finished_sf, COUNTY_TF_SOURCE
     return None, None
 
 
@@ -166,6 +193,9 @@ def run_cma(session: Session, req: CMARequest, with_hints: bool = True) -> dict:
         subject.total_finished_sf = req.subject_total_finished_sf
         subject.total_finished_source = "agent input (this CMA)"
     county_values = apply_plan(subject, req.plan)
+    if not subject.total_finished_sf and subject.county_total_finished_sf:
+        subject.total_finished_sf = subject.county_total_finished_sf
+        subject.total_finished_source = COUNTY_TF_SOURCE
     c = req.criteria
 
     start = subtract_months(vdate, c.lookback_months * 2)
@@ -226,9 +256,12 @@ def run_cma(session: Session, req: CMARequest, with_hints: bool = True) -> dict:
         warnings.append(f"The subject's land use is '{subject.land_use}', which is not a residential sale type "
                         "this tool is designed for.")
     if not subject.total_finished_sf:
-        warnings.append("Total finished sq ft is not in county records. Enter it (from the listing or a "
-                        "measurement) to use the workbook's total-finished method; until then the estimate uses "
-                        "assessor above-grade area.")
+        warnings.append("Total finished sq ft is not available. Enter it (from the listing or a measurement) to "
+                        "use the workbook's total-finished method; until then the estimate uses assessor "
+                        "above-grade area.")
+    elif subject.total_finished_source == COUNTY_TF_SOURCE:
+        warnings.append("Total finished sq ft is the county's above-grade area plus finished basement (rec room) "
+                        "area, for the subject and comps alike. Enter listing figures where they differ.")
     condition_gaps = condition_evidence_gaps(subject)
 
     return {

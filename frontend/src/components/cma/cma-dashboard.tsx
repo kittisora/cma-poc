@@ -159,17 +159,17 @@ export function CmaDashboard() {
                             onApplyHint={cma.applyHint}
                             onScope={(area_scope) => cma.criteria && cma.changeCriteria({ ...cma.criteria, area_scope })}
                             onLookback={(lookback_months) => cma.criteria && cma.changeCriteria({ ...cma.criteria, lookback_months })}
+                            onYearBuilt={(year_built_min, year_built_max) =>
+                                cma.criteria && cma.changeCriteria({ ...cma.criteria, year_built_min, year_built_max })
+                            }
                         />
-                        <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[3fr_2fr]">
-                            <CompMap
-                                subject={analysis.subject}
-                                comps={analysis.comps}
-                                radiusMiles={analysis.criteria.max_distance_miles}
-                                highlighted={cma.highlighted}
-                                onSelect={cma.setHighlighted}
-                            />
-                            <PpsfChart a={analysis} highlighted={cma.highlighted} onHighlight={cma.setHighlighted} />
-                        </div>
+                        <CompMap
+                            subject={analysis.subject}
+                            comps={analysis.comps}
+                            radiusMiles={analysis.criteria.max_distance_miles}
+                            highlighted={cma.highlighted}
+                            onSelect={cma.setHighlighted}
+                        />
                         <CompTable
                             comps={analysis.comps}
                             eligibleCount={analysis.search.eligible_count}
@@ -184,6 +184,7 @@ export function CmaDashboard() {
                             onTotalFinished={cma.saveTotalFinished}
                             onOpenDetail={setDetail}
                         />
+                        <PpsfChart a={analysis} highlighted={cma.highlighted} onHighlight={cma.setHighlighted} />
                     </div>
 
                     <aside

@@ -55,10 +55,20 @@ export function SubjectCard({ a, plan, options, onPlan }: Props) {
             s.total_finished_sf ? `${num(s.total_finished_sf)} sf (${s.total_finished_source})` : "not recorded",
             planned.has("total_finished_sf") ? cv("total_finished_sf", (v: number) => `${num(v)} sf`) : null,
         ],
-        ["Basement", `${s.basement ?? "—"}${s.rec_room_sf ? ` · rec room ${num(s.rec_room_sf)} sf` : ""}`, planned.has("basement") ? cv("basement") : null],
+        [
+            "Basement",
+            `${s.basement ?? "—"}${s.rec_room_sf ? ` · ${num(s.rec_room_sf)} sf finished` : ""}`,
+            planned.has("basement") || planned.has("finished_basement_sf")
+                ? `${county.basement ?? "—"}${county.rec_room_sf ? ` · ${num(county.rec_room_sf)} sf finished` : ""}`
+                : null,
+        ],
         ["Lot", s.lot_sf ? `${num(s.lot_sf)} sf` : "—", null],
         ["Condition / grade", `${s.condition ?? "—"} / ${s.grade ?? "—"}`, planned.has("condition") ? cv("condition") : null],
-        ["Garage", s.garage_evidence ?? "not recorded", null],
+        [
+            "Garage",
+            s.garage_cars ? `${s.garage_cars}-car${planned.has("garage_cars") ? "" : ` · ${s.garage_evidence}`}` : (s.garage_evidence ?? "not recorded"),
+            planned.has("garage_cars") ? (county.garage_cars ? `${county.garage_cars}-car` : (county.garage_evidence ?? "not recorded")) : null,
+        ],
     ];
 
     return (

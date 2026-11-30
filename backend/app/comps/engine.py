@@ -66,6 +66,9 @@ class CompCriteria(BaseModel):
     same_property_type: bool = True
     exclude_multi_parcel: bool = True
     living_area_tolerance_pct: float | None = Field(35, ge=5, le=200)
+    # only comps whose house was built in this range (blank = any year)
+    year_built_min: int | None = Field(None, ge=1700, le=2100)
+    year_built_max: int | None = Field(None, ge=1700, le=2100)
     weights: CompWeights = Field(default_factory=CompWeights)
 
 
@@ -151,7 +154,7 @@ def _clamp(x: float) -> float:
 
 
 _CDU = {"poor": 0.0, "fair": 1.0, "average": 2.0, "average plus": 2.5, "good": 3.0,
-        "very good": 4.0, "excellent": 5.0}
+        "very good": 4.0, "excellent": 5.0, "new": 5.5, "newly built": 5.5}
 _GRADE = {"low": 0.0, "fair": 1.0, "average": 2.0, "good": 3.0, "excellent": 4.0, "luxury": 5.0}
 
 
@@ -306,9 +309,14 @@ def score_factors(subject: PropertyFacts, comp: PropertyFacts, sale: SaleFacts, 
     if subject.fireplaces is not None and comp.fireplaces is not None:
         parts.append(1.0 if (subject.fireplaces > 0) == (comp.fireplaces > 0) else 0.5)
         details.append(f"{comp.fireplaces} vs {subject.fireplaces} fireplaces")
-    if subject.garage is not None and comp.garage is not None:
-        parts.append(1.0)
-        details.append("both have a recorded garage")
+    if subject.garage_cars is not None and comp.garage_cars is not None:
+        d = comp.garage_cars - subject.garage_cars
+        parts.append(_clamp(1 - abs(d) / 3))
+        details.append(f"{comp.garage_cars}-car vs {subject.garage_cars}-car garage" if d else
+                       f"same garage ({comp.garage_cars}-car)" if comp.garage_cars else "neither has a garage")
+    elif subject.garage is not None and comp.garage is not None:
+        parts.append(1.0 if subject.garage == comp.garage else 0.0)
+        details.append("both have a recorded garage" if comp.garage else "garage differs")
     elif subject.garage is not None or comp.garage is not None:
         details.append("garage recorded for only one (detached garages are not in county data)")
     out.append(Factor("features", FACTOR_LABELS["features"], w.features,
@@ -405,6 +413,11 @@ def find_comps(subject: PropertyFacts, candidates: list[tuple[SaleFacts, Propert
         tol = c.living_area_tolerance_pct / 100
         step("living_area_range", f"Above-grade living area differs by more than {c.living_area_tolerance_pct:g}%",
              lambda x: abs(_pct(x[1].above_grade_sf, subject.above_grade_sf)) <= tol)
+    if c.year_built_min or c.year_built_max:
+        lo, hi = c.year_built_min or 0, c.year_built_max or 9999
+        rng = (f"{c.year_built_min}–{c.year_built_max}" if c.year_built_min and c.year_built_max
+               else f"{c.year_built_min} or later" if c.year_built_min else f"{c.year_built_max} or earlier")
+        step("year_built", f"Year built not {rng}", lambda x: bool(x[1].year_built) and lo <= x[1].year_built <= hi)
     step("built_after_sale", "House on record was built after the sale (price reflects land, not this house)",
          lambda x: not (x[1].year_built and x[1].year_built > x[0].sale_date.year))
     # one sale per parcel: keep the most recent eligible transfer
@@ -512,6 +525,8 @@ def relaxation_hints(subject: PropertyFacts, candidates, valuation_date: dt.date
     for label, patch in area + [
         (f"Extend look-back to {criteria.lookback_months * 2} months", {"lookback_months": criteria.lookback_months * 2}),
         ("Allow any living-area difference", {"living_area_tolerance_pct": None}),
+        *([("Allow any year built", {"year_built_min": None, "year_built_max": None})]
+          if criteria.year_built_min or criteria.year_built_max else []),
         ("Include 'Pending verification' sales",
          {"allowed_validity": sorted(set(criteria.allowed_validity) | {"Pending verification"})}),
     ]:

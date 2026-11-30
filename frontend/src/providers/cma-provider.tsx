@@ -186,6 +186,11 @@ export function CmaProvider({ children }: PropsWithChildren) {
         setPlan: (p) => {
             setPlanState(p);
             setManualSelection(null);
+            // a garage's value is not in $/sf: add a Garage line (the workbook's "ADD For Garage/ADU") to fill in
+            const cars = p?.garage_cars;
+            if (cars && !adjustments.some((a) => /garage/i.test(a.label))) {
+                setAdjustments([...adjustments, { label: `Garage (${cars}-car, planned)`, amount: 0, note: "Enter the value the garage adds" }]);
+            }
         },
         setAppreciation,
         setPointStat,

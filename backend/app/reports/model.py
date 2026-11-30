@@ -142,13 +142,15 @@ def build_report(session: Session, req: ReportRequest, default_branding: Brandin
         ("Above-grade living area", f"{fmt_int(s['above_grade_sf'])} sf" if s["above_grade_sf"] else "—",
          src("County assessor (SFLA)", "above_grade_sf")),
         ("Basement", s["basement"] or "—", src("County dwelling", "basement")),
-        ("Basement rec room", f"{fmt_int(s['rec_room_sf'])} sf" if s["rec_room_sf"] else "—", "County dwelling"),
+        ("Finished basement", f"{fmt_int(s['rec_room_sf'])} sf" if s["rec_room_sf"] else "—",
+         src("County dwelling (rec room)", "finished_basement_sf", "basement")),
         ("Total finished area", f"{fmt_int(s['total_finished_sf'])} sf" if s["total_finished_sf"] else "Not recorded",
          s["total_finished_source"] or "—"),
         ("Lot size", f"{fmt_int(s['lot_sf'])} sf ({s['lot_acres']} ac)" if s["lot_sf"] else "—", "County land"),
         ("Assessor condition / grade", f"{s['condition'] or '—'} / {s['grade'] or '—'}",
          src("County dwelling", "condition")),
-        ("Garage (recorded)", s["garage_evidence"] or "Not recorded", "County additions"),
+        ("Garage", (f"{s['garage_cars']}-car" + ("" if "garage_cars" in planned else f" ({s['garage_evidence']})"))
+         if s.get("garage_cars") else (s["garage_evidence"] or "Not recorded"), src("County additions", "garage_cars")),
         (f"Assessed value ({s['assessed_tax_year']})", fmt_money(s["assessed_total"]), "County assessment"),
     ]
     comp_rows = []

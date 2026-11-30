@@ -17,7 +17,10 @@ def test_normal_path_address_to_downloaded_reports(client):
     cma = client.post("/api/cma/analyze", json=body).json()
     assert len(cma["selected_sale_ids"]) == 5
     est = cma["valuation"]["estimate"]
-    assert est and cma["valuation"]["primary_basis"] == "above_grade"
+    # total finished = county above-grade + finished basement (rec room) for subject and comps alike
+    assert est and cma["valuation"]["primary_basis"] == "total_finished"
+    assert cma["subject"]["total_finished_source"] == "county records: above-grade + finished basement"
+    assert cma["subject"]["total_finished_sf"] == cma["subject"]["above_grade_sf"] + cma["subject"]["rec_room_sf"]
     assert cma["change_since_last_sale"]["label"] == "Estimated change since the last sale"
     assert cma["comps"][0]["source"]["record_id"].startswith(f"PARID {cma['comps'][0]['pin']}")
 
@@ -349,3 +352,44 @@ def test_planned_house_drives_ranking_and_is_labelled(client):
 def test_meta_offers_planned_house_choices(client):
     opts = client.get("/api/meta").json()["subject_options"]
     assert "2 Story" in opts["styles"] and "Excellent" in opts["conditions"]
+
+
+def test_planned_basement_changes_total_finished_and_price(client):
+    body = {"subject_pin": SUBJECT_PIN, "valuation_date": VALUATION_DATE.isoformat()}
+
+    def run(plan):
+        return client.post("/api/cma/analyze", json={**body, "plan": plan, "primary_basis": "total_finished"}).json()
+
+    none = run({"basement": "None"})
+    full = run({"basement": "Full", "finished_basement_sf": 1200})
+    assert none["subject"]["total_finished_sf"] == none["subject"]["above_grade_sf"]  # nothing finished below grade
+    assert full["subject"]["total_finished_sf"] == full["subject"]["above_grade_sf"] + 1200
+    assert full["subject"]["total_finished_source"].startswith("planned house (agent input)")
+    assert full["valuation"]["estimate"] > none["valuation"]["estimate"]  # the basement now moves the price
+    bigger = run({"above_grade_sf": 2600, "finished_basement_sf": 1200})
+    assert bigger["subject"]["total_finished_sf"] == 3800
+
+
+def test_planned_garage_and_newly_built(client):
+    body = {"subject_pin": SUBJECT_PIN, "valuation_date": VALUATION_DATE.isoformat()}
+    r = client.post("/api/cma/analyze", json={**body, "plan": {"garage_cars": 2, "condition": "Newly Built"}}).json()
+    s = r["subject"]
+    assert (s["garage_cars"], s["garage"], s["garage_evidence"]) == (2, True, "2-car garage (planned)")
+    assert s["condition"] == "Newly Built" and {"garage_cars", "condition"} <= set(s["planned"])
+    cond = next(f for f in r["comps"][0]["factors"] if f["key"] == "condition")
+    assert cond["score"] is not None  # "Newly Built" ranks against county conditions
+    none = client.post("/api/cma/analyze", json={**body, "plan": {"garage_cars": 0}}).json()["subject"]
+    assert (none["garage"], none["garage_evidence"]) == (False, "No garage (planned)")
+    assert "Newly Built" in client.get("/api/meta").json()["subject_options"]["conditions"]
+
+
+def test_comps_filtered_by_year_built(client):
+    body = {"subject_pin": SUBJECT_PIN, "valuation_date": VALUATION_DATE.isoformat()}
+    r = client.post("/api/cma/analyze", json={**body, "criteria": {"year_built_min": 1966, "year_built_max": 1970}}).json()
+    years = [c["property"]["year_built"] for c in r["comps"]]
+    assert years and all(1966 <= y <= 1970 for y in years)
+    step = next(f for f in r["search"]["funnel"] if f["key"] == "year_built")
+    assert step["label"] == "Year built not 1966–1970" and step["removed"] > 0
+    assert any(h["patch"] == {"year_built_min": None, "year_built_max": None} for h in r["search"]["hints"])
+    only_new = client.post("/api/cma/analyze", json={**body, "criteria": {"year_built_min": 2026}}).json()
+    assert only_new["search"]["eligible_count"] == 0
