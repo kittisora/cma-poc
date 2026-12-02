@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { InputNumber } from "@/components/base/input/input-number";
@@ -12,18 +12,14 @@ const KEEP = "__county";
 
 type NumberKey = "beds" | "full_baths" | "half_baths" | "above_grade_sf" | "year_built" | "finished_basement_sf" | "total_finished_sf";
 
-/** Share of the footprint a basement type covers (county basement descriptions). */
+/**
+ * A full finished basement is taken as 76.1% of the above-grade area (the client's rule of thumb);
+ * partial basements scale it down by the share of the house they cover.
+ */
+export const BASEMENT_FINISH_RATIO = 0.761;
 const BASEMENT_SHARE: Record<string, number> = { full: 1, "sub & full": 1, "2/3 bsmt": 2 / 3, "1/2 bsmt": 1 / 2, "1/3 bsmt": 1 / 3, none: 0 };
 
-/** Storeys above grade implied by the county style, to turn above-grade area into a footprint. */
-function storeys(style: string | null | undefined): number {
-    const s = (style ?? "").toLowerCase();
-    if (s.startsWith("3")) return 3;
-    if (s.startsWith("2 1/2")) return 2.5;
-    if (s.startsWith("2")) return 2;
-    if (s.startsWith("1 1/2") || s.includes("split") || s.includes("bi-level")) return 1.5;
-    return 1;
-}
+const basementEstimate = (aboveGrade: number, share: number) => (share === 0 ? 0 : Math.round((aboveGrade * BASEMENT_FINISH_RATIO * share) / 10) * 10);
 
 interface Props {
     /** The subject as the county records it (before any plan was applied). */
@@ -57,19 +53,27 @@ const Section = ({ title, hint, children }: { title: string; hint?: string; chil
 export function PlannedHouseForm({ county, plan, options, onApply, onClose }: Props) {
     const [draft, setDraft] = useState<SubjectPlan>(plan ?? {});
     const set = (patch: SubjectPlan) => setDraft((d) => ({ ...d, ...patch }));
+    // true while the finished basement area is our estimate (it then follows above-grade changes)
+    const [autoBasement, setAutoBasement] = useState(false);
 
     const num = (key: NumberKey, label: string, countyValue: number | null, min: number, max: number, extra?: { hint?: string; placeholder?: string }) => (
         <InputNumber
             label={label}
             hint={extra?.hint}
             placeholder={
-                extra?.placeholder ?? (countyValue !== null && countyValue !== undefined ? `County: ${countyValue.toLocaleString()}` : "County: not recorded")
+                extra?.placeholder ??
+                (countyValue !== null && countyValue !== undefined
+                    ? `County: ${key === "year_built" ? countyValue : countyValue.toLocaleString()}`
+                    : "County: not recorded")
             }
             minValue={min}
             maxValue={max}
             formatOptions={{ maximumFractionDigits: 0, useGrouping: key !== "year_built" }}
             value={(draft[key] as number | null | undefined) ?? Number.NaN}
-            onChange={(n) => set({ [key]: Number.isNaN(n) ? null : n })}
+            onChange={(n) => {
+                if (key === "finished_basement_sf") setAutoBasement(false);
+                set({ [key]: Number.isNaN(n) ? null : n });
+            }}
         />
     );
 
@@ -100,13 +104,20 @@ export function PlannedHouseForm({ county, plan, options, onApply, onClose }: Pr
     const finishedBasement = draft.finished_basement_sf ?? (basementType === "none" ? 0 : (county.rec_room_sf ?? 0));
     const totalFinished = draft.total_finished_sf ?? (aboveGrade ? aboveGrade + finishedBasement : null);
 
-    /** Picking a basement type fills an editable estimate of its finished area: footprint × share covered. */
+    /** Picking a basement type fills an editable estimate: above-grade × 76.1% × share of the house covered. */
     const onBasement = (v: string | null) => {
         const share = v ? BASEMENT_SHARE[v.toLowerCase()] : undefined;
-        if (share === undefined) return set({ finished_basement_sf: null });
-        const footprint = aboveGrade / storeys(draft.style ?? county.style);
-        set({ finished_basement_sf: share === 0 ? 0 : Math.round((footprint * share) / 10) * 10 });
+        if (share === undefined) {
+            setAutoBasement(false);
+            return set({ finished_basement_sf: null });
+        }
+        setAutoBasement(share > 0);
+        set({ finished_basement_sf: basementEstimate(aboveGrade, share) });
     };
+    useEffect(() => {
+        const share = draft.basement ? BASEMENT_SHARE[draft.basement.toLowerCase()] : undefined;
+        if (autoBasement && share) set({ finished_basement_sf: basementEstimate(aboveGrade, share) });
+    }, [aboveGrade]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const garageCounty = county.garage_cars ? `${county.garage_cars}-car` : county.garage ? "garage recorded" : "not recorded";
 
@@ -160,7 +171,7 @@ export function PlannedHouseForm({ county, plan, options, onApply, onClose }: Pr
 
             <Section
                 title="Basement"
-                hint="Finished basement area adds to the total finished sq ft, which the total-finished $/sf method prices. Picking a basement type fills an estimate (footprint × share of the footprint); edit it to the real finished area."
+                hint="Finished basement area adds to the total finished sq ft, which the total-finished $/sf method prices. Picking a basement type fills an estimate: a full basement is 76.1% of the above-grade sq ft (partial basements proportionally less). Edit it to the real finished area."
             >
                 {choice(
                     "basement",

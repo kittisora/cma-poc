@@ -32,12 +32,16 @@ def property_type_from_land_use(land_use: str | None) -> str:
     lu = land_use.lower()
     if "townhouse" in lu:
         return "TOWNHOUSE"
-    if "condominium" in lu and not any(k in lu for k in ("office", "commercial", "retail", "industrial")):
+    # Fairfax "Condominium ..."; City of Alexandria "CONDO (GARDEN)", "CONDO (HI-RISE)"
+    if ("condominium" in lu or lu.startswith("condo (")) and \
+            not any(k in lu for k in ("office", "commercial", "retail", "industrial")):
         return "CONDO"
     if "single-family" in lu and "inf com" not in lu:
         return "DETACHED"
-    if "duplex" in lu:
+    if "duplex" in lu or "semi-detached" in lu:  # Alexandria "SEMI-DETACHED HOUSE"
         return "DUPLEX"
+    if lu == "detached house":  # Alexandria
+        return "DETACHED"
     return "OTHER"
 
 

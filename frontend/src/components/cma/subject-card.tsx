@@ -26,6 +26,7 @@ export function SubjectCard({ a, plan, options, onPlan }: Props) {
     const openPermits = permits.filter((p) => p.stage === "active" || p.stage === "pending").length;
     const [editing, setEditing] = useState(false);
     const planned = new Set(s.planned ?? []);
+    const alexandria = s.provider === "alexandria_arcgis";
     // the subject as the county records it: the analysed subject with the planned values swapped back
     const county = { ...s, ...(a.county_values ?? {}) } as Property;
     const cv = (k: keyof Property, fmt: (v: never) => string = (v) => String(v)) =>
@@ -85,8 +86,16 @@ export function SubjectCard({ a, plan, options, onPlan }: Props) {
                     </h2>
                     <div className="flex flex-wrap gap-2">
                         <Badge type="modern" color="gray" size="sm">
-                            <span className="whitespace-pre">PARID {s.pin}</span>
+                            <span className="whitespace-pre">
+                                {alexandria ? "PID" : "PARID"} {s.pin}
+                            </span>
                         </Badge>
+                        {s.area && (
+                            <Badge type="modern" color="gray" size="sm">
+                                {s.area}
+                                {s.area_group ? ` · ${s.area_group}` : ""}
+                            </Badge>
+                        )}
                         {s.subdivision && (
                             <Badge type="modern" color="gray" size="sm">
                                 {s.subdivision}
@@ -99,7 +108,7 @@ export function SubjectCard({ a, plan, options, onPlan }: Props) {
                             </BadgeWithDot>
                         ) : (
                             <BadgeWithDot type="modern" color="brand" size="sm">
-                                County record
+                                {alexandria ? "City of Alexandria record" : "County record"}
                             </BadgeWithDot>
                         )}
                     </div>

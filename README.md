@@ -1,6 +1,7 @@
 # CMA
 
-A comparative market analysis web app for a real estate team. Pick a property by subdivision, block and street, and the app:
+A comparative market analysis web app for a real estate team ("Wakefield CMA Automation"). Pick a property by area,
+subdivision, block and street in Fairfax County or the City of Alexandria, and the app:
 - finds recorded comparable sales on or before the valuation date
 - ranks them by similarity, with no regard to price
 - prices the subject with the team's workbook method (price per sq ft)
@@ -47,13 +48,17 @@ The key stays on the server and is never sent to the browser. Everything else wo
 
 ## Using it
 
-1. **CMA** page: choose a **Subdivision**, **Block** and/or **Street** (each narrows the next; Ctrl+K focuses the
-   first box), then pick the **Property**, or click one of the example buttons. Blocks come from the county legal
-   description ("LT 21 BLK A"), so subdivisions without platted blocks show none. Set the valuation date with the calendar. Comps and pricing appear in about 1–3 s.
+1. **CMA** page: choose an **Area**, **Subdivision**, **Block** and/or **Streets** (each narrows the next; Ctrl+K
+   focuses the first box), then pick the **Property**. Areas are Census places in Fairfax County (Fort Hunt, Mount
+   Vernon, Woodlawn, ...) and the City of Alexandria's Small Area Plans (Old Town, Potomac West, ...). Blocks come from
+   the county legal description ("LT 21 BLK A"), so subdivisions without platted blocks show none; the City of
+   Alexandria records no subdivisions. When an area has more than 2,000 addresses, typing in the Property box searches
+   all of them. Set the valuation date with the calendar. Comps and pricing appear in about 1–3 s.
    - **Selling or building a different house than the county record?** Click "Describe house to sell / build" on the
      subject card and enter the planned property type, beds, baths, above-grade sq ft, year built, style, condition
      (including "Newly Built"), basement type and finished basement area, and garage (1-4 cars). Choosing a basement
-     type fills an editable estimate of its finished area (footprint x share of the footprint).
+     type fills an editable estimate of its finished area: a full basement is 76.1% of the above-grade sq ft
+     (partial basements proportionally less); it follows above-grade changes until you type your own figure.
      Comps are then ranked and priced against the planned house; reports label those values as agent input.
    - **Comps from**: within the radius (default 1 mi), the subject's **same subdivision** (community), or its **same
      block**. Shown on the search summary and under "Search rules".
@@ -157,6 +162,12 @@ See [`.env.example`](.env.example). The main settings are:
 - `APP_USERNAME` / `APP_PASSWORD`: a shared login (HTTP Basic) for the whole app. **Set it on any server others can reach.**
 
 ## Data refresh
+
+The refresh loads Fairfax County (`DATA_PROVIDER`, `TARGET_ZIPS`: addresses, parcels, dwellings, sales, permits),
+then each of `EXTRA_PROVIDERS` (default `alexandria_arcgis`, `ALEXANDRIA_ZIPS`: City of Alexandria parcels and
+addresses only, because the city publishes no sales, house details or permits as data), then assigns every address
+its area (Census Designated Places from the Census Bureau's TIGERweb; Alexandria Small Area Plans from AlexGIS).
+Alexandria comps will come from the MLS feed when it is connected.
 
 ```powershell
 scripts\refresh.ps1                  # all TARGET_ZIPS

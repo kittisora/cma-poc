@@ -1,14 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronUp, Edit05, Map01, SearchLg, Sliders02, Stars02, Zap } from "@untitledui/icons";
+import { AlertTriangle, ChevronDown, ChevronUp, Edit05, Sliders02, Stars02, Zap } from "@untitledui/icons";
 import dynamic from "next/dynamic";
 import { EmptyState } from "@/components/application/empty-state/empty-state";
 import { LoadingIndicator } from "@/components/application/loading-indicator/loading-indicator";
 import { Tabs } from "@/components/application/tabs/tabs";
 import { BadgeWithIcon } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { api } from "@/lib/api";
 import type { Comp } from "@/lib/types";
 import { useCma } from "@/providers/cma-provider";
 import { cx } from "@/utils/cx";
@@ -18,7 +17,6 @@ import { CompDetail } from "./comp-detail";
 import { CompTable } from "./comp-table";
 import { CriteriaPanel } from "./criteria-panel";
 import { EstimateSummary } from "./estimate-summary";
-import { notify } from "./notify";
 import { PpsfChart } from "./ppsf-chart";
 import { PricingPanel } from "./pricing-panel";
 import { PropertyFinder } from "./property-finder";
@@ -26,17 +24,13 @@ import { ReportPanel } from "./report-panel";
 import { SearchExplanation } from "./search-explanation";
 import { SubjectCard } from "./subject-card";
 import { ValuationDate } from "./valuation-date";
+import { WelcomeHero } from "./welcome-hero";
 
 // Leaflet needs the browser, so the map is loaded on the client only.
 const CompMap = dynamic(() => import("./comp-map"), {
     ssr: false,
     loading: () => <div className="h-96 animate-pulse rounded-xl bg-secondary" aria-hidden="true" />,
 });
-
-const EXAMPLES = [
-    { q: "8069 fairfax rd", zip: "22308", label: "8069 Fairfax Rd · 22308" },
-    { q: "7910 martha washington st", zip: "22309", label: "7910 Martha Washington St · 22309" },
-];
 
 export function CmaDashboard() {
     const cma = useCma();
@@ -70,16 +64,6 @@ export function CmaDashboard() {
             </div>
         );
     }
-
-    const tryExample = async (q: string, zip: string) => {
-        try {
-            const r = await api.search(q, zip);
-            if (r.results[0]) cma.chooseSubject(r.results[0]);
-            else notify("error", "Example address not found", "Run the data refresh first.");
-        } catch (e) {
-            notify("error", "Search failed", (e as Error).message);
-        }
-    };
 
     const subjectLabel = analysis ? `${analysis.subject.address}, ${analysis.subject.zip}` : "";
 
@@ -123,27 +107,7 @@ export function CmaDashboard() {
                 </Callout>
             )}
 
-            {!analysis && !loading && (
-                <EmptyState size="lg" className="py-12">
-                    <EmptyState.Header pattern="grid">
-                        <EmptyState.FeaturedIcon icon={SearchLg} color="brand" theme="light" />
-                    </EmptyState.Header>
-                    <EmptyState.Content>
-                        <EmptyState.Title>Find Comparable to Subjects Properties</EmptyState.Title>
-                        <EmptyState.Description>
-                            Choose a subdivision, block or street, then pick the property. The app finds recorded sales on or before the valuation date, ranks
-                            them by similarity (never by price), and prices the subject with the workbook&apos;s price-per-square-foot method.
-                        </EmptyState.Description>
-                    </EmptyState.Content>
-                    <EmptyState.Footer className="flex-wrap justify-center">
-                        {EXAMPLES.map((e) => (
-                            <Button key={e.q} color="secondary" iconLeading={Map01} onClick={() => tryExample(e.q, e.zip)}>
-                                Try {e.label}
-                            </Button>
-                        ))}
-                    </EmptyState.Footer>
-                </EmptyState>
-            )}
+            {!analysis && !loading && <WelcomeHero />}
             {!analysis && loading && (
                 <div className="flex justify-center py-24">
                     <LoadingIndicator type="line-spinner" size="md" label="Finding comparable sales…" />

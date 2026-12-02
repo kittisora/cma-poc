@@ -56,6 +56,7 @@ def meta(session: Session = Depends(get_session)):
         "app": "CMA", "target_zips": s.zips, "ai_enabled": s.ai_enabled, "ai_model": s.ai_model,
         "ai_provider": s.active_ai_provider,
         "data": repo.data_status(session),
+        "extra_sources": [_source_info(session, k) for k in s.extra_provider_keys],
         "provider": {"key": info.key, "label": info.label, "kind": info.kind, "attribution": info.attribution,
                      "terms_url": info.terms_url, "terms_summary": info.terms_summary,
                      "datasets": [{"key": d.key, "title": d.title, "url": d.url} for d in info.datasets]},
@@ -65,6 +66,17 @@ def meta(session: Session = Depends(get_session)):
         "field_map": FIELD_MAP,
         "subject_options": repo.dwelling_choices(session),
     }
+
+
+def _source_info(session: Session, key: str) -> dict:
+    info = get_provider(key).static_info()
+    last = repo.last_refresh(session, key)
+    return {"key": info.key, "label": info.label, "attribution": info.attribution, "terms_url": info.terms_url,
+            "terms_summary": info.terms_summary,
+            "datasets": [{"key": d.key, "title": d.title, "url": d.url} for d in info.datasets],
+            "last_refresh": None if last is None else {"finished_at": last.finished_at.isoformat() if last.finished_at
+                                                       else None, "zips": last.zips,
+                                                       "parcels": (last.counts or {}).get("pins")}}
 
 
 @router.get("/search")
@@ -77,25 +89,26 @@ def search(q: str = Query(..., min_length=2), zip: str | None = None, limit: int
 
 @router.get("/search/areas")
 def search_areas(subdivision: str | None = None, block: str | None = None, zip: str | None = None,
-                 session: Session = Depends(get_session)):
-    """Choices for the Subdivision, Block and Street filters (each narrowed by the ones before it)."""
-    return repo.search_areas(session, subdivision, block, zip or None)
+                 area: str | None = None, session: Session = Depends(get_session)):
+    """Choices for the Area, Subdivision, Block and Street filters (each narrowed by the ones before it)."""
+    return repo.search_areas(session, subdivision, block, zip or None, area)
 
 
 @router.get("/search/properties")
-def search_properties(subdivision: str | None = None, block: str | None = None,
+def search_properties(area: str | None = None, subdivision: str | None = None, block: str | None = None,
                       street: list[str] | None = Query(None, description="One or more street names"),
-                      zip: str | None = None, limit: int = 2000, session: Session = Depends(get_session)):
+                      zip: str | None = None, q: str | None = None, limit: int = 2000,
+                      session: Session = Depends(get_session)):
     street = [s for s in (street or []) if s and s.strip()]
-    if not any(x and x.strip() for x in (subdivision, block)) and not street:
-        raise HTTPException(422, "Choose a subdivision, block or street.")
+    if not any(x and x.strip() for x in (area, subdivision, block)) and not street:
+        raise HTTPException(422, "Choose an area, subdivision, block or street.")
     t0 = time.perf_counter()
-    out = repo.search_by_area(session, subdivision, block, street, zip or None, max(1, min(limit, 5000)))
+    out = repo.search_by_area(session, subdivision, block, street, zip or None, max(1, min(limit, 5000)), area, q)
     return {**out, "timing_ms": round((time.perf_counter() - t0) * 1000, 1)}
 
 
 @router.get("/permits")
-def permits(subdivision: str | None = None, block: str | None = None,
+def permits(area: str | None = None, subdivision: str | None = None, block: str | None = None,
             street: list[str] | None = Query(None), zip: str | None = None, pin: str | None = None,
             stage: str | None = Query(None, pattern="^(active|pending|completed|stale|inactive)$"),
             kind: str | None = Query(None, pattern="^(building|site)$"), new_only: bool = False,
@@ -106,7 +119,7 @@ def permits(subdivision: str | None = None, block: str | None = None,
         return {"total": len(rows), "results": rows, "stages": repo.PERMIT_STAGES}
     t0 = time.perf_counter()
     out = repo.search_permits(session, subdivision, block, [s for s in (street or []) if s.strip()], zip or None,
-                              stage, kind, new_only, since, max(1, min(limit, 5000)))
+                              stage, kind, new_only, since, max(1, min(limit, 5000)), area)
     return {**out, "timing_ms": round((time.perf_counter() - t0) * 1000, 1)}
 
 

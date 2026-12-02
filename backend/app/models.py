@@ -75,6 +75,9 @@ class Address(Base):
     address_type: Mapped[str | None] = mapped_column(String(60))
     jurisdiction: Mapped[str | None] = mapped_column(String(60))
     subdivision: Mapped[str | None] = mapped_column(String(120))
+    # named area (Census place in Fairfax County, Small Area Plan in the City of Alexandria); see ingest/areas.py
+    area: Mapped[str | None] = mapped_column(String(120), index=True)
+    area_group: Mapped[str | None] = mapped_column(String(60))
     lat: Mapped[float | None] = mapped_column(Float)
     lon: Mapped[float | None] = mapped_column(Float)
     search_text: Mapped[str] = mapped_column(String(300), index=True)

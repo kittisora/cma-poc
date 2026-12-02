@@ -28,6 +28,10 @@ class Settings(BaseSettings):
 
     # Market served by the refresh job. Comma-separated in the environment.
     target_zips: str = "22308,22309"
+    # Further providers loaded by the refresh after DATA_PROVIDER, with their own ZIP codes.
+    # City of Alexandria: parcels and addresses only (the city publishes no sales or house data).
+    extra_providers: str = "alexandria_arcgis"
+    alexandria_zips: str = "22301,22302,22304,22305,22311,22314"
 
     # Data provider used by the refresh job (see app/sources/registry.py).
     data_provider: str = "fairfax_arcgis"
@@ -67,6 +71,15 @@ class Settings(BaseSettings):
     # Optional shared login (HTTP Basic). Set APP_PASSWORD on any server reachable by others.
     app_username: str = "team"
     app_password: str = ""
+
+    @property
+    def extra_provider_keys(self) -> list[str]:
+        return [p.strip() for p in self.extra_providers.split(",") if p.strip()]
+
+    def zips_for(self, provider_key: str) -> list[str]:
+        if provider_key == "alexandria_arcgis":
+            return [z.strip() for z in self.alexandria_zips.split(",") if z.strip()]
+        return self.zips
 
     @property
     def zips(self) -> list[str]:

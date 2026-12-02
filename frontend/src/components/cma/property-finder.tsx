@@ -26,8 +26,9 @@ const typeLabel = (r: SearchResult) => PROPERTY_TYPES[r.property_type ?? "OTHER"
  * box or from the full list of addresses. ⌘K / Ctrl+K focuses the subdivision box.
  */
 export function PropertyFinder({ current, onSelect }: Props) {
-    const [area, setArea] = useState<AreaFilter>({ subdivision: null, block: null, streets: [] });
-    const [found, setFound] = useState<{ key: string; total: number; results: SearchResult[] }>({ key: "", total: 0, results: [] });
+    const [area, setArea] = useState<AreaFilter>({ area: null, subdivision: null, block: null, streets: [] });
+    // `area` is the area filter the results belong to (they stay visible while a typed search loads)
+    const [found, setFound] = useState<{ area: string; total: number; results: SearchResult[] }>({ area: "", total: 0, results: [] });
     const [status, setStatus] = useState("");
     const [showList, setShowList] = useState(false);
     const [resetKey, setResetKey] = useState(0);
@@ -44,30 +45,52 @@ export function PropertyFinder({ current, onSelect }: Props) {
 
     const key = JSON.stringify(area);
     const hasFilter = hasAreaFilter(area);
+    // When an area has more addresses than one list holds, typed text is searched on the server
+    // (across the whole area) rather than only within the first page.
+    const [text, setText] = useState("");
+    const [q, setQ] = useState("");
+    const [truncated, setTruncated] = useState(false);
+    useEffect(() => {
+        setText("");
+        setQ("");
+        setTruncated(false);
+    }, [key]);
+    useEffect(() => {
+        const t = setTimeout(() => setQ(truncated && text.trim().length >= 2 ? text.trim() : ""), 250);
+        return () => clearTimeout(t);
+    }, [text, truncated]);
+
+    const fetchKey = JSON.stringify([area, q]);
     useEffect(() => {
         if (!hasFilter) {
             setStatus("");
             return;
         }
         const ctrl = new AbortController();
-        api.properties(area, ctrl.signal)
+        api.properties({ ...area, q }, ctrl.signal)
             .then((r) => {
-                setFound({ key, total: r.total, results: r.results });
+                setFound({ area: key, total: r.total, results: r.results });
+                if (!q) setTruncated(r.total > r.results.length);
                 setStatus(
                     r.total === 0
-                        ? "No property matches these filters."
-                        : r.total > r.results.length
-                          ? `${r.total.toLocaleString()} properties; showing the first ${r.results.length.toLocaleString()}. Add a filter to narrow the list.`
-                          : `${r.total.toLocaleString()} ${r.total === 1 ? "property" : "properties"} found`,
+                        ? q
+                            ? `No address matching “${q}” in this area.`
+                            : "No property matches these filters."
+                        : q
+                          ? `${r.total.toLocaleString()} ${r.total === 1 ? "address matches" : "addresses match"} “${q}”`
+                          : r.total > r.results.length
+                            ? `${r.total.toLocaleString()} properties; showing the first ${r.results.length.toLocaleString()}. Type a house number or street to search them all.`
+                            : `${r.total.toLocaleString()} ${r.total === 1 ? "property" : "properties"} found`,
                 );
             })
             .catch((e: Error) => {
                 if (e.name !== "AbortError") setStatus(`Search failed: ${e.message}`);
             });
         return () => ctrl.abort();
-    }, [key, hasFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [fetchKey, hasFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const results = useMemo(() => (found.key === key ? found.results : []), [found, key]);
+    // keep showing the last list for this area while a typed search is on its way
+    const results = useMemo(() => (found.area === key ? found.results : []), [found, key]);
     const multiStreet = (area.streets?.length ?? 0) !== 1;
     const propertyItems = useMemo(
         () =>
@@ -80,6 +103,7 @@ export function PropertyFinder({ current, onSelect }: Props) {
                     r.lot ? `Lot ${r.lot}` : "",
                     r.block ? `Blk ${r.block}` : "",
                     !area.subdivision && r.subdivision ? r.subdivision : "",
+                    !area.area && r.area ? r.area : "",
                     r.permit_stage === "active" ? "permit issued" : r.permit_stage === "pending" ? "permit in review" : "",
                 ]
                     .filter(Boolean)
@@ -91,7 +115,7 @@ export function PropertyFinder({ current, onSelect }: Props) {
     const withPermits = results.filter((r) => r.permit_stage === "active" || r.permit_stage === "pending").length;
 
     const clear = () => {
-        setArea({ subdivision: null, block: null, streets: [] });
+        setArea({ area: null, subdivision: null, block: null, streets: [] });
         setResetKey((k) => k + 1);
         setShowList(false);
     };
@@ -104,12 +128,15 @@ export function PropertyFinder({ current, onSelect }: Props) {
                     <Select.ComboBox
                         key={`prop-${key}`}
                         label="Property"
-                        placeholder={hasFilter ? "Type a house number or address" : "Choose a subdivision, block or street first"}
+                        placeholder={hasFilter ? "Type a house number or address" : "Choose an area, subdivision or street first"}
                         shortcut={false}
                         icon={Home02}
                         isDisabled={!hasFilter}
                         items={propertyItems}
                         selectedKey={currentId ?? null}
+                        onInputChange={setText}
+                        // stay open while a typed search of the whole area is on its way
+                        allowsEmptyCollection
                         onSelectionChange={(k) => {
                             if (k === null) return;
                             const r = results[Number(String(k).split("|")[0])];

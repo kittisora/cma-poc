@@ -15,16 +15,21 @@ FIELD_MAP = [
     {"workbook": "BATHS", "status": "county", "source": "Dwelling FIXBATH / FIXHALF", "note": ""},
     {"workbook": "FIREPLACE", "status": "county", "source": "Dwelling WBFP_PF", "note": ""},
     {"workbook": "BASEMENT", "status": "county", "source": "Dwelling BSMT_DESC, USER9_DESC, RECROMAREA",
-     "note": "Basement presence and rec-room area; not total basement finish."},
+     "note": "Basement type and finished (rec room) area. Planned houses: a full basement is estimated at 76.1% of "
+             "above-grade area (editable)."},
     {"workbook": "ASSESSOR ABOVE GRADE SQFT", "status": "county", "source": "Dwelling SFLA",
      "note": "County data dictionary: 'Above grade living area total sq ft'."},
-    {"workbook": "LISTING TOTAL SQFT (total finished)", "status": "agent_or_mls", "source": "Listing / agent input",
-     "note": "Not in county data. SFLA + RECROMAREA is not equivalent and is not substituted."},
+    {"workbook": "LISTING TOTAL SQFT (total finished)", "status": "partial",
+     "source": "Listing / agent input; otherwise SFLA + RECROMAREA",
+     "note": "Without a listing figure, total finished = county above-grade + finished basement (rec room) area, "
+             "for the subject and comps alike. A listing figure, when entered, replaces it."},
     {"workbook": "EXTERIOR", "status": "county", "source": "Dwelling EXTWALL_DESC", "note": ""},
     {"workbook": "GARAGE", "status": "partial", "source": "Dwelling Additions (attached garage, carport), BSMTCAR",
-     "note": "Detached garages, ADUs and off-street parking are not in the published tables — agent input."},
+     "note": "Car spaces from attached-garage area (~250 sf a car) or basement-garage cars. Detached garages, ADUs "
+             "and off-street parking are not in the published tables — agent input."},
     {"workbook": "CONDITION", "status": "partial", "source": "Dwelling CDU_DESC, GRADE_DESC",
-     "note": "Mass-appraisal ratings, not an inspection. Listing condition ('Excellent', 'New') is agent input."},
+     "note": "Mass-appraisal ratings, not an inspection. Listing condition ('Excellent', 'Newly Built') is agent "
+             "input."},
     {"workbook": "IMPROVEMENTS", "status": "agent_or_mls", "source": "Listing remarks / agent input",
      "note": "Only the remodel year is recorded by the county."},
     {"workbook": "LIST PRICE", "status": "agent_or_mls", "source": "MLS", "note": "Not a public-record field."},
@@ -32,8 +37,9 @@ FIELD_MAP = [
      "note": "Use with SALEVAL_DESC validity; seller concessions are not recorded."},
     {"workbook": "SOLD DATE", "status": "county", "source": "Sales SALEDT (recording/sale date)", "note": ""},
     {"workbook": "PRICE per SQFT (assessor)", "status": "calculated", "source": "PRICE ÷ SFLA", "note": ""},
-    {"workbook": "PRICE per SQFT (total finished)", "status": "calculated_with_input",
-     "source": "PRICE ÷ total finished (agent input)", "note": ""},
+    {"workbook": "PRICE per SQFT (total finished)", "status": "calculated",
+     "source": "PRICE ÷ total finished", "note": "Total finished from the listing when entered, else county above-grade "
+                                                  "+ finished basement."},
     {"workbook": "TERMS (financing)", "status": "agent_or_mls", "source": "MLS", "note": "Not recorded by the county."},
     {"workbook": "DOM (days on market)", "status": "agent_or_mls", "source": "MLS", "note": "Not recorded by the county."},
     {"workbook": "Appreciation %", "status": "client_decision", "source": "Agent/client assumption",

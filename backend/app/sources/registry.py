@@ -16,5 +16,9 @@ def get_provider(name: str | None = None, settings: Settings | None = None) -> D
             timeout=settings.http_timeout_seconds,
             concurrency=settings.refresh_concurrency,
         )
+    if name == "alexandria_arcgis":
+        from .alexandria_arcgis import AlexandriaArcGISProvider
+
+        return AlexandriaArcGISProvider(timeout=settings.http_timeout_seconds, concurrency=settings.refresh_concurrency)
     # Future: "bridge_reso" (approved MLS feed) or another licensed provider.
     raise ValueError(f"Unknown data provider: {name!r}")

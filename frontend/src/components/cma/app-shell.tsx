@@ -120,7 +120,7 @@ export function AppShell({ children }: PropsWithChildren) {
 
             <footer className="border-t border-secondary bg-primary">
                 <div className="mx-auto flex w-full max-w-[1760px] flex-wrap items-center gap-x-2 gap-y-1 px-4 py-4 text-xs text-tertiary md:px-6">
-                    <span>Data: Fairfax County, Virginia public records via ArcGIS Online.</span>
+                    <span>Data: Fairfax County and City of Alexandria, Virginia public records via ArcGIS Online.</span>
                     <span>Not MLS data. Not an appraisal.</span>
                     {meta && (
                         <a href={meta.provider.terms_url} target="_blank" rel="noreferrer" className="font-semibold text-brand-secondary hover:underline">

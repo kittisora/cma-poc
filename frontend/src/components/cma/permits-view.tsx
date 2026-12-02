@@ -35,7 +35,7 @@ function Stat({ label, value, hint }: { label: string; value: number | string; h
 
 /** Permit status in an area: what is under construction, in review or finished (Fairfax County PLUS). */
 export function PermitsView() {
-    const [area, setArea] = useState<AreaFilter>({ subdivision: null, block: null, streets: [] });
+    const [area, setArea] = useState<AreaFilter>({ area: null, subdivision: null, block: null, streets: [] });
     const [resetKey, setResetKey] = useState(0);
     const [stage, setStage] = useState<PermitStage | "all">("active");
     const [kind, setKind] = useState<"all" | "building" | "site">("all");
@@ -63,13 +63,10 @@ export function PermitsView() {
     }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const s = data?.summary;
-    const where = area.subdivision
-        ? `${area.subdivision}${area.block ? `, block ${area.block}` : ""}${area.streets?.length ? ` · ${area.streets.length === 1 ? area.streets[0] : `${area.streets.length} streets`}` : ""}`
-        : area.streets?.length
-          ? area.streets.length === 1
-              ? area.streets[0]
-              : `${area.streets.length} streets`
-          : "all loaded ZIP codes";
+    const streetsLabel = area.streets?.length ? (area.streets.length === 1 ? area.streets[0] : `${area.streets.length} streets`) : "";
+    const where =
+        [area.area, area.subdivision && `${area.subdivision}${area.block ? `, block ${area.block}` : ""}`, streetsLabel].filter(Boolean).join(" · ") ||
+        "all loaded areas";
     const rows = useMemo(() => data?.results.slice(0, TABLE_LIMIT) ?? [], [data]);
 
     return (
@@ -123,7 +120,7 @@ export function PermitsView() {
                             color="secondary"
                             iconLeading={XClose}
                             onClick={() => {
-                                setArea({ subdivision: null, block: null, streets: [] });
+                                setArea({ area: null, subdivision: null, block: null, streets: [] });
                                 setResetKey((k) => k + 1);
                             }}
                         >

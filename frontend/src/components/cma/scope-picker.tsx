@@ -33,13 +33,15 @@ export function ScopePicker({ value, radiusMiles, subject, onChange }: Props) {
                 <ButtonGroupItem id="subdivision" isDisabled={subject !== undefined && !sub}>
                     Same subdivision
                 </ButtonGroupItem>
-                <ButtonGroupItem id="block" isDisabled={subject !== undefined && !subject?.block}>
+                <ButtonGroupItem id="block" isDisabled={subject !== undefined && (!sub || !subject?.block)}>
                     Same block
                 </ButtonGroupItem>
             </ButtonGroup>
             {subject && (
                 <p className="text-xs text-tertiary">
-                    {sub ? `Subject: ${sub}${subject.block ? `, block ${subject.block}` : " (no block in the county legal description)"}` : "The subject has no subdivision on record."}
+                    {sub
+                        ? `Subject: ${sub}${subject.block ? `, block ${subject.block}` : " (no block in the county legal description)"}`
+                        : "The subject has no subdivision on record."}
                 </p>
             )}
         </div>

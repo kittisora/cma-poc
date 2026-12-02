@@ -83,8 +83,9 @@ def _area_rows(session: Session) -> list[dict]:
     if _area_cache["key"] == key:
         return _area_cache["rows"]
     stmt = (select(Address.pin, Address.address_1, Address.street_num, Address.street_name, Address.unit,
-                   Address.city, Address.zip, Address.lat, Address.lon, Address.subdivision,
-                   Address.source_record_id, Parcel.legal_description, Parcel.property_type, Parcel.land_use)
+                   Address.city, Address.zip, Address.lat, Address.lon, Address.subdivision, Address.area,
+                   Address.area_group, Address.provider, Address.source_record_id, Parcel.legal_description,
+                   Parcel.property_type, Parcel.land_use)
             .join(Parcel, Parcel.pin == Address.pin, isouter=True).where(Address.status == "Current"))
     rows = []
     for r in session.execute(stmt):
@@ -94,20 +95,22 @@ def _area_rows(session: Session) -> list[dict]:
             "subdivision": (r.subdivision or "").strip() or None, "block": parse_block(r.legal_description),
             "lot": parse_lot(r.legal_description), "legal_description": r.legal_description,
             "property_type": r.property_type, "land_use": r.land_use, "address_id": r.source_record_id,
+            "area": r.area, "area_group": r.area_group, "provider": r.provider,
         })
     _area_cache.update(key=key, rows=rows)
     return rows
 
 
 def _area_filter(rows: list[dict], subdivision: str | None, block: str | None,
-                 street: str | list[str] | None, zip_code: str | None) -> list[dict]:
-    """Filter by subdivision, block, one or more streets, and ZIP (each optional)."""
+                 street: str | list[str] | None, zip_code: str | None, area: str | None = None) -> list[dict]:
+    """Filter by area, subdivision, block, one or more streets, and ZIP (each optional)."""
     def norm(x: str | None) -> str | None:
         return x.strip().upper() if x and x.strip() else None
-    sub, blk = norm(subdivision), norm(block)
+    sub, blk, ar = norm(subdivision), norm(block), norm(area)
     streets = {s for s in (norm(x) for x in ([street] if isinstance(street, str) else (street or []))) if s}
     return [r for r in rows
-            if (not sub or (r["subdivision"] or "").upper() == sub)
+            if (not ar or (r["area"] or "").upper() == ar)
+            and (not sub or (r["subdivision"] or "").upper() == sub)
             and (not blk or (r["block"] or "") == blk)
             and (not streets or (r["street"] or "").upper() in streets)
             and (not zip_code or r["zip"] == zip_code)]
@@ -122,24 +125,35 @@ def _counts(rows: list[dict], field: str) -> list[dict]:
 
 
 def search_areas(session: Session, subdivision: str | None = None, block: str | None = None,
-                 zip_code: str | None = None) -> dict:
-    """Choices for the three search filters. Blocks narrow to the subdivision; streets to both."""
+                 zip_code: str | None = None, area: str | None = None) -> dict:
+    """Choices for the search filters: Area → Subdivision → Block → Streets, each narrowing the next."""
     rows = _area_rows(session)
     in_zip = _area_filter(rows, None, None, None, zip_code)
-    in_sub = _area_filter(in_zip, subdivision, None, None, None)
+    in_area = _area_filter(in_zip, None, None, None, None, area)
+    in_sub = _area_filter(in_area, subdivision, None, None, None)
     in_block = _area_filter(in_sub, None, block, None, None)
-    return {"subdivisions": _counts(in_zip, "subdivision"),
+    groups: dict[str, str] = {}
+    for r in in_zip:
+        if r["area"]:
+            groups.setdefault(r["area"], r["area_group"] or "")
+    areas = [{**a, "group": groups.get(a["name"], "")} for a in _counts(in_zip, "area")]
+    areas.sort(key=lambda a: (a["group"], a["name"].endswith("(other)"), a["name"]))
+    return {"areas": areas, "subdivisions": _counts(in_area, "subdivision"),
             "blocks": _counts(in_sub, "block") if subdivision else [],
             "streets": _counts(in_block, "street")}
 
 
 def search_by_area(session: Session, subdivision: str | None = None, block: str | None = None,
-                   street: str | list[str] | None = None, zip_code: str | None = None, limit: int = 2000) -> dict:
-    found = _area_filter(_area_rows(session), subdivision, block, street, zip_code)
+                   street: str | list[str] | None = None, zip_code: str | None = None, limit: int = 2000,
+                   area: str | None = None, q: str | None = None) -> dict:
+    found = _area_filter(_area_rows(session), subdivision, block, street, zip_code, area)
+    tokens = search_tokens(q or "")
+    if tokens:  # typed text narrows within the area: every word must appear in the address
+        found = [r for r in found if all(t in f" {(r['address'] or '').upper()} " for t in tokens)]
     stages = permit_stage_by_pin(session)
     found.sort(key=lambda r: (r["street"] or "", _natural_key(r["street_num"]), _natural_key(r["unit"])))
     keep = ("pin", "address", "city", "zip", "lat", "lon", "property_type", "land_use", "address_id",
-            "subdivision", "block", "lot", "street")
+            "subdivision", "block", "lot", "street", "area", "area_group")
     return {"total": len(found),
             "results": [{**{k: r[k] for k in keep}, "permit_stage": stages.get(r["pin"])} for r in found[:limit]]}
 
@@ -215,13 +229,13 @@ def permits_for_pins(session: Session, pins: Iterable[str]) -> dict[str, list[di
 def search_permits(session: Session, subdivision: str | None = None, block: str | None = None,
                    streets: list[str] | None = None, zip_code: str | None = None, stage: str | None = None,
                    kind: str | None = None, new_only: bool = False, since: dt.date | None = None,
-                   limit: int = 2000) -> dict:
+                   limit: int = 2000, area: str | None = None) -> dict:
     """Permits in an area (subdivision / block / streets / ZIP), joined to the address and its location."""
-    area = _area_filter(_area_rows(session), subdivision, block, streets, zip_code)
+    in_area = _area_filter(_area_rows(session), subdivision, block, streets, zip_code, area)
     by_pin: dict[str, dict] = {}
-    for r in area:
+    for r in in_area:
         by_pin.setdefault(r["pin"], r)
-    filtered_area = bool(subdivision or block or streets or zip_code)
+    filtered_area = bool(area or subdivision or block or streets or zip_code)
     stmt = select(Permit)
     if kind:
         stmt = stmt.where(Permit.kind == kind)
@@ -239,7 +253,7 @@ def search_permits(session: Session, subdivision: str | None = None, block: str 
             continue
         d.update({"lat": a["lat"] if a else None, "lon": a["lon"] if a else None,
                   "subdivision": a["subdivision"] if a else None, "block": a["block"] if a else None,
-                  "street": a["street"] if a else None, "site_address": a["address"] if a else d["address"]})
+                  "street": a["street"] if a else None, "area": a["area"] if a else None, "site_address": a["address"] if a else d["address"]})
         rows.append(d)
     rows.sort(key=_permit_sort, reverse=True)
     summary = {"by_stage": defaultdict(int), "by_type": defaultdict(int), "new_construction": defaultdict(int),
@@ -306,7 +320,8 @@ def build_facts(parcel: Parcel, dwellings: list[Dwelling], additions: list[Dwell
         pin=parcel.pin, address=parcel.primary_address, city=address.city if address else None,
         zip=parcel.zip, lat=parcel.lat, lon=parcel.lon, property_type=parcel.property_type,
         land_use=parcel.land_use, subdivision=address.subdivision if address else None,
-        block=parse_block(parcel.legal_description), legal_description=parcel.legal_description, lot_sf=parcel.lot_sf, lot_acres=parcel.lot_acres,
+        area=address.area if address else None, area_group=address.area_group if address else None,
+        provider=parcel.provider, block=parse_block(parcel.legal_description), legal_description=parcel.legal_description, lot_sf=parcel.lot_sf, lot_acres=parcel.lot_acres,
         assessed_total=parcel.assessed_total, assessed_tax_year=parcel.assessed_tax_year,
         tax_year=parcel.tax_year, dwelling_count=len(dwellings), garage=garage, garage_evidence=garage_ev,
         garage_cars=garage_cars,
@@ -317,6 +332,16 @@ def build_facts(parcel: Parcel, dwellings: list[Dwelling], additions: list[Dwell
                      "basement_garage_cars", "condition", "grade", "exterior_wall"):
             setattr(f, attr, getattr(primary, attr))
     retrieved = _iso(parcel.retrieved_at)
+    if parcel.provider == "alexandria_arcgis":
+        from .sources.alexandria_arcgis import ALEX_BASE, ALEX_DATASETS
+        acct = (parcel.raw or {}).get("parcels", {}).get("ACCOUNTNO")
+        f.sources.append(SourceRef("City of Alexandria Real Estate Parcels",
+                                   f"PID {parcel.pin}" + (f" · account {acct}" if acct else ""), retrieved,
+                                   f"{ALEX_BASE}/{ALEX_DATASETS['parcels'][0]}/FeatureServer/0"))
+        f.notes.append("City of Alexandria record: the city publishes parcels (address, land use, zoning, lot size) "
+                       "but not house details or sales, so a CMA here has no Alexandria comps until the MLS feed is "
+                       "connected. Only Fairfax County sales inside the search radius can be used meanwhile.")
+        return _apply_inputs(f, parcel, inputs)
     f.sources.append(SourceRef("Fairfax County Real Estate Parcels / Legal / Land / Assessed Values",
                                f"PARID {parcel.pin} (tax year {parcel.tax_year})", retrieved,
                                layer_url("parcels")))
@@ -335,7 +360,11 @@ def build_facts(parcel: Parcel, dwellings: list[Dwelling], additions: list[Dwell
         f.notes.append("No dwelling record on file (vacant land or non-residential).")
     if parcel.lat is None:
         f.notes.append("No mapped address point; distance cannot be measured.")
-    # agent-entered facts
+    return _apply_inputs(f, parcel, inputs)
+
+
+def _apply_inputs(f: PropertyFacts, parcel: Parcel, inputs: dict[str, dict]) -> PropertyFacts:
+    """Agent-entered facts (e.g. total finished sq ft from a listing) on top of the public record."""
     f.agent_inputs = inputs
     tf = inputs.get("total_finished_sf")
     if tf and tf.get("value"):
@@ -437,9 +466,17 @@ def set_input(session: Session, pin: str, field_name: str, value, note: str | No
 
 
 # ----------------------------------------------------------------- status
-def data_status(session: Session) -> dict:
-    last = session.scalar(select(RefreshRun).where(RefreshRun.status == "succeeded")
-                          .order_by(RefreshRun.finished_at.desc()))
+def last_refresh(session: Session, provider: str | None = None) -> RefreshRun | None:
+    stmt = select(RefreshRun).where(RefreshRun.status == "succeeded")
+    if provider:
+        stmt = stmt.where(RefreshRun.provider == provider)
+    return session.scalar(stmt.order_by(RefreshRun.finished_at.desc()))
+
+
+def data_status(session: Session, provider: str | None = None) -> dict:
+    """Last successful refresh (of `provider`, by default the main sales provider) and record counts."""
+    from .config import get_settings
+    last = last_refresh(session, provider or get_settings().data_provider) or last_refresh(session)
     latest_sale = session.scalar(select(func.max(Sale.sale_date)))
     return {
         "last_refresh": None if last is None else {

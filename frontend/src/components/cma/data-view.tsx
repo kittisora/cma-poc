@@ -94,17 +94,53 @@ export function DataView() {
                             Run <code>scripts\refresh.ps1</code> (or <code>python -m app.ingest.refresh</code> in the backend).
                         </Callout>
                     )}
-                    <p className="text-xs text-tertiary">The county updates its extract daily. Re-running the refresh only updates what changed and never deletes sales.</p>
+                    <p className="text-xs text-tertiary">
+                        The county updates its extract daily. Re-running the refresh only updates what changed and never deletes sales.
+                    </p>
                 </section>
             </div>
 
             <Callout tone="warning" title="Terms of use">
                 <p>{meta.provider.terms_summary}</p>
-                <a href={meta.provider.terms_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-semibold text-brand-secondary hover:underline">
+                <a
+                    href={meta.provider.terms_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 font-semibold text-brand-secondary hover:underline"
+                >
                     <FileShield02 className="size-4" aria-hidden="true" />
                     {meta.provider.terms_url}
                 </a>
             </Callout>
+
+            {(meta.extra_sources ?? []).map((src) => (
+                <section key={src.key} className="flex flex-col gap-3 rounded-xl bg-primary p-5 shadow-xs ring-1 ring-secondary">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <FeaturedIcon icon={Database02} color="gray" theme="light" size="md" />
+                        <h2 className="text-md font-semibold text-primary">Also loaded: {src.label}</h2>
+                        <BadgeWithDot type="modern" color="gray" size="sm">
+                            Parcels and addresses only
+                        </BadgeWithDot>
+                    </div>
+                    <p className="text-sm text-tertiary">{src.attribution}</p>
+                    <p className="text-sm text-tertiary">{src.terms_summary}</p>
+                    {src.last_refresh && (
+                        <p className="text-sm text-secondary">
+                            {src.last_refresh.parcels?.toLocaleString() ?? "—"} parcels · ZIP codes {src.last_refresh.zips} · refreshed{" "}
+                            {src.last_refresh.finished_at?.replace("T", " ").slice(0, 16)} UTC
+                        </p>
+                    )}
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                        {src.datasets.map((d) => (
+                            <li key={d.key}>
+                                <Button href={d.url} target="_blank" rel="noreferrer" color="link-color" size="sm" iconTrailing={LinkExternal01}>
+                                    {d.title}
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ))}
 
             <TableCard.Root size="sm">
                 <TableCard.Header title="Workbook fields and where they come from" badge={`${meta.field_map.length} fields`} />

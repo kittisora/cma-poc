@@ -23,12 +23,13 @@ import traceback
 from collections import defaultdict
 from collections.abc import Iterable
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import session_factory
 from ..migrate import upgrade_db
+from .areas import assign_areas
 from ..models import (
     Address,
     Dwelling,
@@ -93,7 +94,8 @@ def _history(session: Session, table: str, key: str, run_id: int, obj, fields: l
 def upsert_addresses(session: Session, provider_key: str, rows: list[AddressRow], run: RefreshRun,
                      zips: list[str], now: dt.datetime) -> dict:
     existing = {a.source_record_id: a for a in session.scalars(
-        select(Address).where(Address.provider == provider_key, Address.zip.in_(zips)))}
+        select(Address).where(Address.provider == provider_key,
+                              or_(Address.zip.in_(zips), Address.zip.is_(None))))}
     seen: set[str] = set()
     counts = {"inserted": 0, "updated": 0, "unchanged": 0, "missing_from_source": 0}
     for r in rows:
@@ -360,7 +362,8 @@ def run_refresh(session: Session, provider: DataProvider, zips: list[str],
         t = mark("fetch_dwellings", t)
         sales = provider.fetch_sales(pins)
         t = mark("fetch_sales", t)
-        permits = provider.fetch_permits(pins) if hasattr(provider, "fetch_permits") else None
+        fetch_permits = getattr(provider, "fetch_permits", None)  # optional: not every provider has permits
+        permits = fetch_permits(pins) if callable(fetch_permits) else None
         if permits is not None:
             t = mark("fetch_permits", t)
 
@@ -400,11 +403,14 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = get_settings()
     upgrade_db()
-    zips = args.zips or settings.zips
-    provider = get_provider(args.provider)
+    # the main provider, then any extra ones (e.g. City of Alexandria), each with its own ZIP codes
+    keys = [args.provider] if args.provider else [settings.data_provider, *settings.extra_provider_keys]
     with session_factory()() as session:
-        run = run_refresh(session, provider, zips)
-        log.info("Refresh %s %s: %s", run.id, run.status, run.counts)
+        for key in keys:
+            zips = args.zips or settings.zips_for(key)
+            run = run_refresh(session, get_provider(key), zips)
+            log.info("Refresh %s (%s) %s: %s", run.id, key, run.status, run.counts)
+        assign_areas(session)
     return 0
 
 

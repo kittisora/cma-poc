@@ -11,6 +11,7 @@ const qs = (params: Record<string, QsValue>) =>
         .join("&");
 
 export interface AreaFilter {
+    area?: string | null;
     subdivision?: string | null;
     block?: string | null;
     streets?: string[];
@@ -46,16 +47,18 @@ export const api = {
     meta: () => request<Meta>("/api/meta"),
     search: (q: string, zip: string, signal?: AbortSignal) =>
         request<{ results: SearchResult[]; timing_ms: number }>(`/api/search?q=${encodeURIComponent(q)}${zip ? `&zip=${zip}` : ""}`, { signal }),
-    areas: (f: { subdivision?: string | null; block?: string | null }, signal?: AbortSignal) =>
-        request<{ subdivisions: AreaOption[]; blocks: AreaOption[]; streets: AreaOption[] }>(`/api/search/areas?${qs(f)}`, { signal }),
-    properties: (f: AreaFilter, signal?: AbortSignal) =>
+    areas: (f: { area?: string | null; subdivision?: string | null; block?: string | null }, signal?: AbortSignal) =>
+        request<{ areas: AreaOption[]; subdivisions: AreaOption[]; blocks: AreaOption[]; streets: AreaOption[] }>(`/api/search/areas?${qs(f)}`, {
+            signal,
+        }),
+    properties: (f: AreaFilter & { q?: string }, signal?: AbortSignal) =>
         request<{ results: SearchResult[]; total: number; timing_ms: number }>(
-            `/api/search/properties?${qs({ subdivision: f.subdivision, block: f.block, street: f.streets })}`,
+            `/api/search/properties?${qs({ area: f.area, subdivision: f.subdivision, block: f.block, street: f.streets, q: f.q })}`,
             { signal },
         ),
     permits: (f: AreaFilter & { stage?: PermitStage | null; kind?: string | null; new_only?: boolean }, signal?: AbortSignal) =>
         request<PermitSearch>(
-            `/api/permits?${qs({ subdivision: f.subdivision, block: f.block, street: f.streets, stage: f.stage, kind: f.kind, new_only: f.new_only })}`,
+            `/api/permits?${qs({ area: f.area, subdivision: f.subdivision, block: f.block, street: f.streets, stage: f.stage, kind: f.kind, new_only: f.new_only })}`,
             { signal },
         ),
     analyze: (req: CMARequest, signal?: AbortSignal) => request<Analysis>("/api/cma/analyze", { method: "POST", body: JSON.stringify(req), signal }),

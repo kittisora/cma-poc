@@ -30,6 +30,9 @@ class PropertyFacts:
     land_use: str | None = None
     subdivision: str | None = None
     block: str | None = None  # from the county legal description ("... BLK 7 ...")
+    area: str | None = None  # Census place (Fairfax) or Small Area Plan (City of Alexandria)
+    area_group: str | None = None  # "Fairfax County" | "City of Alexandria"
+    provider: str | None = None  # data provider of the parcel record
     legal_description: str | None = None
     style: str | None = None
     year_built: int | None = None
