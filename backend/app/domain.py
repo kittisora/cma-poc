@@ -33,6 +33,7 @@ class PropertyFacts:
     area: str | None = None  # Census place (Fairfax) or Small Area Plan (City of Alexandria)
     area_group: str | None = None  # "Fairfax County" | "City of Alexandria"
     provider: str | None = None  # data provider of the parcel record
+    record_url: str | None = None  # the jurisdiction's own property page (Fairfax iCare / Alexandria real estate)
     legal_description: str | None = None
     style: str | None = None
     year_built: int | None = None

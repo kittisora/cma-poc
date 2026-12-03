@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, ClockRewind, Edit05, Home02, HomeLine, Tool02 } from "@untitledui/icons";
+import { ChevronDown, ChevronUp, ClockRewind, Edit05, Home02, HomeLine, LinkExternal01, Tool02 } from "@untitledui/icons";
 import { Table } from "@/components/application/table/table";
 import { Badge, BadgeWithDot } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
@@ -140,6 +140,28 @@ export function SubjectCard({ a, plan, options, onPlan }: Props) {
                     </div>
                 ))}
             </dl>
+
+            {(s.legal_description || s.record_url) && (
+                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-5 pb-4 text-sm">
+                    {s.legal_description && (
+                        <p className="min-w-0">
+                            <span className="text-xs font-medium text-quaternary">Legal description </span>
+                            <span className="font-medium text-primary">{s.legal_description}</span>
+                        </p>
+                    )}
+                    {s.record_url && (
+                        <a
+                            href={s.record_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-sm font-semibold text-brand-secondary hover:underline"
+                        >
+                            {alexandria ? "City of Alexandria property record" : "Fairfax County iCare record"}
+                            <LinkExternal01 className="size-3.5" aria-hidden="true" />
+                        </a>
+                    )}
+                </div>
+            )}
 
             {s.notes.length > 0 && (
                 <ul className="flex flex-col gap-1 px-5 pb-4 text-xs text-tertiary">

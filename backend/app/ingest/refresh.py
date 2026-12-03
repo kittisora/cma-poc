@@ -30,6 +30,7 @@ from ..config import get_settings
 from ..db import session_factory
 from ..migrate import upgrade_db
 from .areas import assign_areas
+from ..coverage import coverage_zips
 from ..models import (
     Address,
     Dwelling,
@@ -305,8 +306,14 @@ PERMIT_FIELDS = ["pin", "app_type", "project_name", "status", "status_date", "su
                  "closed_date", "address", "zip", "link_url"]
 
 
-def upsert_permits(session: Session, provider_key: str, rows: list, run: RefreshRun, now: dt.datetime) -> dict:
-    existing = {(p.kind, p.record_id): p for p in session.scalars(select(Permit).where(Permit.provider == provider_key))}
+def upsert_permits(session: Session, provider_key: str, rows: list, run: RefreshRun, now: dt.datetime,
+                   pins: list[str]) -> dict:
+    # only this run's parcels: refreshing one ZIP must not mark other ZIPs' permits as missing
+    existing = {}
+    for i in range(0, len(pins), 900):
+        for p in session.scalars(select(Permit).where(Permit.provider == provider_key,
+                                                      Permit.pin.in_(pins[i:i + 900]))):
+            existing[(p.kind, p.record_id)] = p
     counts = {"inserted": 0, "updated": 0, "unchanged": 0, "missing_from_source": 0}
     seen = set()
     for r in rows:
@@ -375,7 +382,7 @@ def run_refresh(session: Session, provider: DataProvider, zips: list[str],
             "sales": upsert_sales(session, provider.key, sales, pins, run, now),
         }
         if permits is not None:
-            counts["permits"] = upsert_permits(session, provider.key, permits, run, now)
+            counts["permits"] = upsert_permits(session, provider.key, permits, run, now, pins)
         session.flush()
         t = mark("write_database", t)
         timings["total"] = round(time.perf_counter() - t0, 2)
@@ -407,7 +414,8 @@ def main(argv: list[str] | None = None) -> int:
     keys = [args.provider] if args.provider else [settings.data_provider, *settings.extra_provider_keys]
     with session_factory()() as session:
         for key in keys:
-            zips = args.zips or settings.zips_for(key)
+            # Fairfax: TARGET_ZIPS plus any ZIP loaded on request from the app (see app/coverage.py)
+            zips = args.zips or (coverage_zips(session) if key == settings.data_provider else settings.zips_for(key))
             run = run_refresh(session, get_provider(key), zips)
             log.info("Refresh %s (%s) %s: %s", run.id, key, run.status, run.counts)
         assign_areas(session)

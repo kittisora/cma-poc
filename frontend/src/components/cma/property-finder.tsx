@@ -10,6 +10,7 @@ import { type AreaFilter, api } from "@/lib/api";
 import { PROPERTY_TYPES } from "@/lib/format";
 import type { SearchResult } from "@/lib/types";
 import { cx } from "@/utils/cx";
+import { AddressBox } from "./address-box";
 import { AreaFilters, hasAreaFilter } from "./area-filters";
 import { PermitStageBadge } from "./permit-badge";
 
@@ -114,6 +115,18 @@ export function PropertyFinder({ current, onSelect }: Props) {
     const currentId = current ? propertyItems.find((it) => it.id.endsWith(`|${current.pin}`))?.id : undefined;
     const withPermits = results.filter((r) => r.permit_stage === "active" || r.permit_stage === "pending").length;
 
+    /** An address chosen in the Address box: analyse it and fill in its area, subdivision, block and street. */
+    const pickAddress = (r: SearchResult) => {
+        onSelect(r);
+        setArea({
+            area: r.area ?? null,
+            subdivision: r.subdivision ?? null,
+            block: r.subdivision && r.block ? r.block : null,
+            streets: r.street ? [r.street] : [],
+        });
+        setShowList(false);
+    };
+
     const clear = () => {
         setArea({ area: null, subdivision: null, block: null, streets: [] });
         setResetKey((k) => k + 1);
@@ -122,7 +135,13 @@ export function PropertyFinder({ current, onSelect }: Props) {
 
     return (
         <div ref={wrapRef} className="flex w-full flex-col gap-3" data-testid="property-finder">
-            <AreaFilters value={area} onChange={setArea} resetKey={resetKey} />
+            <AddressBox onPick={pickAddress} />
+            <div className="flex items-center gap-3 pt-1 text-xs font-medium text-quaternary" aria-hidden="true">
+                <span className="h-px flex-1 bg-border-secondary" />
+                or browse by area
+                <span className="h-px flex-1 bg-border-secondary" />
+            </div>
+            <AreaFilters value={area} onChange={setArea} resetKey={resetKey} shortcut={false} />
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <div className="min-w-0 flex-1">
                     <Select.ComboBox

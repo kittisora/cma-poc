@@ -134,6 +134,9 @@ def build_report(session: Session, req: ReportRequest, default_branding: Brandin
         ("Parcel ID (PARID)", s["pin"], "County"),
         ("Subdivision / block", " · ".join(x for x in [s.get("subdivision"), f"Block {s['block']}" if s.get("block")
                                                         else None] if x) or "—", "MAR / county legal"),
+        ("Legal description", s.get("legal_description") or "—",
+         "City of Alexandria parcels" if s.get("provider") == "alexandria_arcgis" else "County legal (as on iCare)"),
+        ("Area", " · ".join(x for x in [s.get("area"), s.get("area_group")] if x) or "—", "Census place / small area"),
         ("Property type", cma["subject_label"], src("County land use", "property_type")),
         ("Style", s["style"] or "—", src("County dwelling", "style")),
         ("Year built", s["year_built"] or "—", src("County dwelling", "year_built")),

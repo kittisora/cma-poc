@@ -75,6 +75,8 @@ export interface Meta {
     };
     /** Further public-record sources (e.g. City of Alexandria parcels). */
     extra_sources: SourceInfo[];
+    /** Fairfax County ZIP codes loaded (TARGET_ZIPS plus ZIPs loaded from the app). */
+    fairfax_zips: string[];
     default_criteria: Criteria;
     subject_options: { styles: string[]; basements: string[]; conditions: string[] };
     validity_options: { default: string[]; optional: string[] };
@@ -96,6 +98,8 @@ export interface SearchResult {
     street?: string | null;
     area?: string | null;
     area_group?: string | null;
+    legal_description?: string | null;
+    provider?: string | null;
     /** Most significant open permit stage on the parcel, if any. */
     permit_stage?: PermitStage | null;
 }
@@ -171,6 +175,10 @@ export interface Property {
     area: string | null;
     area_group: string | null;
     provider: string | null;
+    /** Full legal description, as on the county (iCare) or city record. */
+    legal_description: string | null;
+    /** The jurisdiction's own property page (Fairfax iCare / Alexandria real estate). */
+    record_url: string | null;
     garage_cars: number | null;
     /** Above-grade + finished basement from county records. */
     county_total_finished_sf: number | null;
@@ -435,4 +443,32 @@ export interface ChatMessage {
     role: "user" | "assistant";
     content: string;
     tool_calls?: { tool: string; input: Record<string, unknown>; error: boolean }[];
+}
+
+/** A Fairfax County address found live in the county address file (its ZIP may not be loaded yet). */
+export interface LookupResult {
+    address: string;
+    zip: string;
+    city: string | null;
+    pin: string | null;
+    subdivision: string | null;
+    jurisdiction: string | null;
+    lat: number | null;
+    lon: number | null;
+    loaded: boolean;
+}
+
+export interface CoverageJob {
+    state: "idle" | "running" | "succeeded" | "failed";
+    zip?: string;
+    started_at?: string;
+    finished_at?: string | null;
+    error?: string | null;
+    counts?: { parcels: number | null; sales: number | null; seconds: number | null } | null;
+}
+
+export interface Coverage {
+    fairfax_zips: string[];
+    alexandria_zips: string[];
+    job: CoverageJob;
 }

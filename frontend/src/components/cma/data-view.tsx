@@ -83,7 +83,7 @@ export function DataView() {
                             <dt className="text-tertiary">Finished</dt>
                             <dd className="text-primary">{lr.finished_at?.replace("T", " ").slice(0, 19)} UTC</dd>
                             <dt className="text-tertiary">ZIP codes</dt>
-                            <dd className="text-primary">{lr.zips}</dd>
+                            <dd className="text-primary">{(meta.fairfax_zips ?? []).join(", ") || lr.zips}</dd>
                             <dt className="text-tertiary">Duplicate rows collapsed</dt>
                             <dd className="text-primary">{counts.sales?.duplicate_rows_collapsed ?? "—"}</dd>
                             <dt className="text-tertiary">Multi-parcel sales flagged</dt>

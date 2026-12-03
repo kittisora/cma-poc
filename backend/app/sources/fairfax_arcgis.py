@@ -260,6 +260,32 @@ class FairfaxArcGISProvider:
             ))
         return rows
 
+    def lookup_addresses(self, text: str, limit: int = 10) -> list[dict]:
+        """Live search of the county Master Address Repository (all of Fairfax County), for addresses whose
+        ZIP is not loaded yet. "6801 backlick" -> ADDRESS_1 LIKE '6801 %' AND ADDRESS_1 LIKE '%BACKLICK%'."""
+        from ..util.text import search_tokens
+        tokens = [t.replace("'", "''") for t in search_tokens(text)][:5]
+        if not tokens:
+            return []
+        clauses = [f"ADDRESS_1 LIKE '{tokens[0]} %'" if tokens[0].isdigit() else f"ADDRESS_1 LIKE '%{tokens[0]}%'"]
+        clauses += [f"ADDRESS_1 LIKE '%{t}%'" for t in tokens[1:]]
+        body = self._post(f"{self.layer_url('mar')}/query", {
+            "where": " AND ".join(clauses + ["ADDRESS_STATUS = 'Current'"]), "outSR": 4326,
+            "outFields": "ADDRESS_1,ZIP,CITY,PARCEL_PIN,SUBDIVISION,JURISDICTION", "orderByFields": "ADDRESS_1",
+            "resultRecordCount": limit})
+        out = []
+        for f in body.get("features", []):
+            a, g = f["attributes"], f.get("geometry") or {}
+            out.append({"address": _clean(a.get("ADDRESS_1")), "zip": _clean(a.get("ZIP")), "city": _clean(a.get("CITY")),
+                        "pin": _clean(a.get("PARCEL_PIN")), "subdivision": _clean(a.get("SUBDIVISION")),
+                        "jurisdiction": _clean(a.get("JURISDICTION")), "lat": g.get("y"), "lon": g.get("x")})
+        return out
+
+    def zip_address_count(self, zip_code: str) -> int:
+        body = self._post(f"{self.layer_url('mar')}/query", {
+            "where": f"ZIP = '{zip_code}' AND ADDRESS_STATUS = 'Current'", "returnCountOnly": "true"})
+        return int(body.get("count") or 0)
+
     def fetch_permits(self, pins: list[str]) -> list[PermitRow]:
         """Building permits and site records from PLUS (the county's permitting system) for these parcels."""
         rows = []

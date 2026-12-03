@@ -339,7 +339,6 @@ def render_xlsx(r: dict) -> bytes:
     ss.write(2, 1, "Value", f_head)
     ss.write(2, 2, "Source", f_head)
     srows = list(r["subject_rows"])
-    srows.insert(3, ("Legal description", s.get("legal_description") or "—", "County legal"))
     for i, (a, b, c) in enumerate(srows, 3):
         ss.write(i, 0, a, f_text)
         ss.write(i, 1, str(b), f_text)

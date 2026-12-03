@@ -57,11 +57,16 @@ def search_addresses(session: Session, query: str, zip_code: str | None = None, 
                          Address.unit).limit(limit)
     out = []
     for a, p in session.execute(stmt):
+        legal = p.legal_description if p else None
         out.append({
             "pin": a.pin, "address": a.address_1, "city": a.city,
             "zip": a.zip, "lat": a.lat, "lon": a.lon,
             "property_type": p.property_type if p else None, "land_use": p.land_use if p else None,
             "address_id": a.source_record_id,
+            # so choosing an address can fill in the area, subdivision, block and street filters
+            "area": a.area, "area_group": a.area_group, "subdivision": (a.subdivision or "").strip() or None,
+            "street": a.street_name, "block": parse_block(legal), "lot": parse_lot(legal),
+            "legal_description": legal, "provider": a.provider,
         })
     return out
 
@@ -312,11 +317,22 @@ def load_inputs(session: Session, pins: Iterable[str]) -> dict[str, dict[str, di
     return out
 
 
+def official_record_url(parcel: Parcel) -> str | None:
+    """The jurisdiction's own property page: Fairfax County iCare, or the City of Alexandria real estate search."""
+    from urllib.parse import quote
+    if parcel.provider == "alexandria_arcgis":
+        acct = ((parcel.raw or {}).get("parcels") or {}).get("ACCOUNTNO")
+        return f"https://realestate.alexandriava.gov/detail.php?accountno={quote(str(acct))}" if acct else None
+    return ("https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=profileall&UseSearch=no&pin="
+            + quote(parcel.pin, safe=""))
+
+
 def build_facts(parcel: Parcel, dwellings: list[Dwelling], additions: list[DwellingAddition],
                 address: Address | None, inputs: dict[str, dict]) -> PropertyFacts:
     primary = max(dwellings, key=lambda d: (d.above_grade_sf or 0, d.year_built or 0)) if dwellings else None
     garage, garage_ev, garage_cars = _garage_from(additions, primary)
     f = PropertyFacts(
+        record_url=official_record_url(parcel),
         pin=parcel.pin, address=parcel.primary_address, city=address.city if address else None,
         zip=parcel.zip, lat=parcel.lat, lon=parcel.lon, property_type=parcel.property_type,
         land_use=parcel.land_use, subdivision=address.subdivision if address else None,

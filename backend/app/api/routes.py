@@ -29,6 +29,7 @@ from ..sources.registry import get_provider
 from ..valuation.workbook import regression_report
 from ..workbook_subject import get_saved_subject, property_report, save_subject
 from ..fieldmap import FIELD_MAP
+from .. import coverage
 from ..util.dates import today_local
 
 router = APIRouter(prefix="/api")
@@ -57,6 +58,7 @@ def meta(session: Session = Depends(get_session)):
         "ai_provider": s.active_ai_provider,
         "data": repo.data_status(session),
         "extra_sources": [_source_info(session, k) for k in s.extra_provider_keys],
+        "fairfax_zips": coverage.coverage_zips(session),
         "provider": {"key": info.key, "label": info.label, "kind": info.kind, "attribution": info.attribution,
                      "terms_url": info.terms_url, "terms_summary": info.terms_summary,
                      "datasets": [{"key": d.key, "title": d.title, "url": d.url} for d in info.datasets]},
@@ -82,9 +84,54 @@ def _source_info(session: Session, key: str) -> dict:
 @router.get("/search")
 def search(q: str = Query(..., min_length=2), zip: str | None = None, limit: int = 15,
            session: Session = Depends(get_session)):
+    """Address search over every loaded address (Fairfax County ZIPs and the City of Alexandria)."""
     t0 = time.perf_counter()
     results = repo.search_addresses(session, q, zip or None, min(limit, 50))
     return {"results": results, "timing_ms": round((time.perf_counter() - t0) * 1000, 1)}
+
+
+@router.get("/search/lookup")
+def search_lookup(q: str = Query(..., min_length=3), session: Session = Depends(get_session)):
+    """Live search of all Fairfax County addresses (county Master Address Repository), for ZIPs not loaded yet."""
+    provider = get_provider()
+    if not hasattr(provider, "lookup_addresses"):
+        return {"results": []}
+    try:
+        found = provider.lookup_addresses(q, limit=10)
+    except Exception as exc:
+        raise HTTPException(502, f"The county address service did not answer: {exc}")
+    loaded = set(coverage.coverage_zips(session))
+    return {"results": [{**r, "loaded": r["zip"] in loaded} for r in found]}
+
+
+@router.get("/coverage")
+def get_coverage(session: Session = Depends(get_session)):
+    s = get_settings()
+    return {"fairfax_zips": coverage.coverage_zips(session), "alexandria_zips": s.zips_for("alexandria_arcgis"),
+            "job": coverage.job_status()}
+
+
+class CoverageBody(BaseModel):
+    zip: str = Field(pattern=r"^\d{5}$")
+
+
+@router.post("/coverage/zips")
+def add_coverage_zip(body: CoverageBody, session: Session = Depends(get_session)):
+    """Load one more Fairfax County ZIP in the background; it then stays in the daily refresh."""
+    if body.zip in coverage.coverage_zips(session):
+        raise HTTPException(409, f"ZIP {body.zip} is already loaded.")
+    provider = get_provider()
+    try:
+        n = provider.zip_address_count(body.zip) if hasattr(provider, "zip_address_count") else 0
+    except Exception as exc:
+        raise HTTPException(502, f"The county address service did not answer: {exc}")
+    if not n:
+        raise HTTPException(422, f"ZIP {body.zip} has no Fairfax County addresses.")
+    try:
+        job = coverage.start_zip_load(body.zip)
+    except coverage.Busy as exc:
+        raise HTTPException(409, str(exc))
+    return {**job, "addresses": n}
 
 
 @router.get("/search/areas")

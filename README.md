@@ -48,8 +48,13 @@ The key stays on the server and is never sent to the browser. Everything else wo
 
 ## Using it
 
-1. **CMA** page: choose an **Area**, **Subdivision**, **Block** and/or **Streets** (each narrows the next; Ctrl+K
-   focuses the first box), then pick the **Property**. Areas are Census places in Fairfax County (Fort Hunt, Mount
+1. **CMA** page: type any address in the **Address** box (Ctrl+K focuses it). Choosing one opens the property and
+   fills in its area, subdivision, block and street below. An address elsewhere in Fairfax County (a ZIP not loaded
+   yet) is found live in the county address file and offers **Load ZIP**: the app loads that ZIP's addresses, houses,
+   sales and permits in the background (about 2-5 minutes), keeps it in the daily refresh, and opens the address.
+   Or browse: choose an **Area**, **Subdivision**, **Block** and/or **Streets** (each narrows the next), then pick the
+   **Property**. The subject card shows the full **legal description** and links to the official record (Fairfax
+   County iCare, or the City of Alexandria real estate search). Areas are Census places in Fairfax County (Fort Hunt, Mount
    Vernon, Woodlawn, ...) and the City of Alexandria's Small Area Plans (Old Town, Potomac West, ...). Blocks come from
    the county legal description ("LT 21 BLK A"), so subdivisions without platted blocks show none; the City of
    Alexandria records no subdivisions. When an area has more than 2,000 addresses, typing in the Property box searches
@@ -163,7 +168,8 @@ See [`.env.example`](.env.example). The main settings are:
 
 ## Data refresh
 
-The refresh loads Fairfax County (`DATA_PROVIDER`, `TARGET_ZIPS`: addresses, parcels, dwellings, sales, permits),
+The refresh loads Fairfax County (`DATA_PROVIDER`, `TARGET_ZIPS` plus any ZIP loaded from the app: addresses,
+parcels, dwellings, sales, permits),
 then each of `EXTRA_PROVIDERS` (default `alexandria_arcgis`, `ALEXANDRIA_ZIPS`: City of Alexandria parcels and
 addresses only, because the city publishes no sales, house details or permits as data), then assigns every address
 its area (Census Designated Places from the Census Bureau's TIGERweb; Alexandria Small Area Plans from AlexGIS).

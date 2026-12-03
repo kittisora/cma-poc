@@ -1,4 +1,17 @@
-import type { Analysis, AreaOption, Branding, CMARequest, Meta, PermitSearch, PermitStage, ReportModel, SearchResult } from "@/lib/types";
+import type {
+    Analysis,
+    AreaOption,
+    Branding,
+    CMARequest,
+    Coverage,
+    CoverageJob,
+    LookupResult,
+    Meta,
+    PermitSearch,
+    PermitStage,
+    ReportModel,
+    SearchResult,
+} from "@/lib/types";
 
 type QsValue = string | number | boolean | null | undefined | string[];
 
@@ -47,6 +60,9 @@ export const api = {
     meta: () => request<Meta>("/api/meta"),
     search: (q: string, zip: string, signal?: AbortSignal) =>
         request<{ results: SearchResult[]; timing_ms: number }>(`/api/search?q=${encodeURIComponent(q)}${zip ? `&zip=${zip}` : ""}`, { signal }),
+    lookup: (q: string, signal?: AbortSignal) => request<{ results: LookupResult[] }>(`/api/search/lookup?q=${encodeURIComponent(q)}`, { signal }),
+    coverage: () => request<Coverage>("/api/coverage"),
+    loadZip: (zip: string) => request<CoverageJob & { addresses: number }>("/api/coverage/zips", { method: "POST", body: JSON.stringify({ zip }) }),
     areas: (f: { area?: string | null; subdivision?: string | null; block?: string | null }, signal?: AbortSignal) =>
         request<{ areas: AreaOption[]; subdivisions: AreaOption[]; blocks: AreaOption[]; streets: AreaOption[] }>(`/api/search/areas?${qs(f)}`, {
             signal,
