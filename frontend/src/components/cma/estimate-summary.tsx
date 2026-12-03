@@ -1,12 +1,13 @@
 "use client";
 
-import { CurrencyDollarCircle, Home03, Stars02 } from "@untitledui/icons";
+import { CurrencyDollarCircle, Home03, HomeLine, Stars02 } from "@untitledui/icons";
 import { MetricChangeIndicator } from "@/components/application/metrics/metrics";
 import { Badge, BadgeWithIcon } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { money, pct, signedMoney } from "@/lib/format";
 import type { Analysis } from "@/lib/types";
+import { DESCRIBE_HOUSE_EVENT } from "./subject-card";
 
 interface Props {
     a: Analysis;
@@ -34,9 +35,30 @@ export function EstimateSummary({ a, aiEnabled, onAskAi }: Props) {
                                 {money(v.estimate)}
                             </p>
                         ) : (
-                            <p className="text-lg font-semibold text-warning-primary" data-testid="estimate-value">
-                                Not enough data for an estimate
-                            </p>
+                            <div className="flex flex-col gap-1.5">
+                                <p className="text-lg font-semibold text-warning-primary" data-testid="estimate-value">
+                                    {a.estimate_blocker?.title ?? "Not enough data for an estimate"}
+                                </p>
+                                {a.estimate_blocker && <p className="text-sm text-tertiary">{a.estimate_blocker.message}</p>}
+                                {a.estimate_blocker?.action === "describe" && (
+                                    <div>
+                                        <Button size="sm" iconLeading={HomeLine} onClick={() => window.dispatchEvent(new CustomEvent(DESCRIBE_HOUSE_EVENT))}>
+                                            Describe house to sell / build
+                                        </Button>
+                                    </div>
+                                )}
+                                {a.estimate_blocker?.action === "widen" && (
+                                    <div>
+                                        <Button
+                                            size="sm"
+                                            color="secondary"
+                                            onClick={() => document.getElementById("funnel-heading")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                                        >
+                                            See search suggestions
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
                         )}
                     </div>
                     <Button size="sm" color={aiEnabled ? "secondary" : "tertiary"} iconLeading={Stars02} onClick={onAskAi}>

@@ -22,6 +22,7 @@ const localText = (r: SearchResult) =>
         r.subdivision,
         [r.lot && `Lot ${r.lot}`, r.block && `Blk ${r.block}`].filter(Boolean).join(" "),
         PROPERTY_TYPES[r.property_type ?? "OTHER"] ?? r.land_use,
+        r.provider === "alexandria_arcgis" ? "City record only (no sales until MLS)" : null,
     ]
         .filter(Boolean)
         .join(" · ");

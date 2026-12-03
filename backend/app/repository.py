@@ -317,6 +317,9 @@ def load_inputs(session: Session, pins: Iterable[str]) -> dict[str, dict[str, di
     return out
 
 
+MIN_PLAUSIBLE_SF = 300  # recorded above-grade areas below this are placeholders, not houses
+
+
 def official_record_url(parcel: Parcel) -> str | None:
     """The jurisdiction's own property page: Fairfax County iCare, or the City of Alexandria real estate search."""
     from urllib.parse import quote
@@ -347,6 +350,12 @@ def build_facts(parcel: Parcel, dwellings: list[Dwelling], additions: list[Dwell
                      "half_baths", "above_grade_sf", "rec_room_sf", "fireplaces", "basement",
                      "basement_garage_cars", "condition", "grade", "exterior_wall"):
             setattr(f, attr, getattr(primary, attr))
+        if f.above_grade_sf is not None and f.above_grade_sf < MIN_PLAUSIBLE_SF:
+            # e.g. 2, 8 or 50 sf with year built 1700/2025: a placeholder for a house under construction
+            f.notes.append(f"County records show {f.above_grade_sf:,} sf above grade, too small for a house (likely a "
+                           "placeholder while a new house is built); treated as not recorded. Describe the house to "
+                           "price it.")
+            f.above_grade_sf = None
     retrieved = _iso(parcel.retrieved_at)
     if parcel.provider == "alexandria_arcgis":
         from .sources.alexandria_arcgis import ALEX_BASE, ALEX_DATASETS

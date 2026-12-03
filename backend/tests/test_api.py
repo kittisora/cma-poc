@@ -393,3 +393,31 @@ def test_comps_filtered_by_year_built(client):
     assert any(h["patch"] == {"year_built_min": None, "year_built_max": None} for h in r["search"]["hints"])
     only_new = client.post("/api/cma/analyze", json={**body, "criteria": {"year_built_min": 2026}}).json()
     assert only_new["search"]["eligible_count"] == 0
+
+
+def test_estimate_blocker_explains_a_missing_estimate(client, loaded):
+    from sqlalchemy import delete, update
+
+    from app.models import Dwelling
+
+    body = {"subject_pin": SUBJECT_PIN, "valuation_date": VALUATION_DATE.isoformat()}
+    ok = client.post("/api/cma/analyze", json=body).json()
+    assert ok["valuation"]["estimate"] and ok["estimate_blocker"] is None
+    # a placeholder area (a house under construction) is treated as not recorded, not as a 50 sf house
+    loaded.execute(update(Dwelling).where(Dwelling.pin == SUBJECT_PIN).values(above_grade_sf=50, rec_room_sf=0))
+    loaded.commit()
+    r = client.post("/api/cma/analyze", json=body).json()
+    assert r["subject"]["above_grade_sf"] is None and any("too small for a house" in n for n in r["subject"]["notes"])
+    assert r["search"]["eligible_count"] > 0  # comps are no longer removed by a 50 sf living-area rule
+    assert r["estimate_blocker"]["kind"] == "no_area" and r["estimate_blocker"]["action"] == "describe"
+    planned = client.post("/api/cma/analyze", json={**body, "plan": {"above_grade_sf": 2000}}).json()
+    assert planned["valuation"]["estimate"] and planned["estimate_blocker"] is None
+    # no dwelling at all (vacant land / commercial)
+    loaded.execute(delete(Dwelling).where(Dwelling.pin == SUBJECT_PIN))
+    loaded.commit()
+    r = client.post("/api/cma/analyze", json=body).json()
+    assert r["estimate_blocker"]["kind"] == "no_house" and "describe the house" in r["estimate_blocker"]["message"]
+    # nothing within the rules
+    far = client.post("/api/cma/analyze", json={**body, "plan": {"above_grade_sf": 2000},
+                                                "criteria": {"max_distance_miles": 0.01}}).json()
+    assert far["estimate_blocker"]["kind"] == "no_comps" and far["estimate_blocker"]["action"] == "widen"

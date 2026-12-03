@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, ClockRewind, Edit05, Home02, HomeLine, LinkExternal01, Tool02 } from "@untitledui/icons";
 import { Table } from "@/components/application/table/table";
 import { Badge, BadgeWithDot } from "@/components/base/badges/badges";
@@ -18,6 +18,9 @@ interface Props {
     onPlan: (p: SubjectPlan | null) => void;
 }
 
+/** Fired (e.g. by the estimate card) to open "Describe house to sell / build". */
+export const DESCRIBE_HOUSE_EVENT = "cma:describe-house";
+
 export function SubjectCard({ a, plan, options, onPlan }: Props) {
     const s = a.subject;
     const [showHistory, setShowHistory] = useState(false);
@@ -25,6 +28,15 @@ export function SubjectCard({ a, plan, options, onPlan }: Props) {
     const permits = a.subject_permits ?? [];
     const openPermits = permits.filter((p) => p.stage === "active" || p.stage === "pending").length;
     const [editing, setEditing] = useState(false);
+    const cardRef = useRef<HTMLElement>(null);
+    useEffect(() => {
+        const open = () => {
+            setEditing(true);
+            setTimeout(() => cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+        };
+        window.addEventListener(DESCRIBE_HOUSE_EVENT, open);
+        return () => window.removeEventListener(DESCRIBE_HOUSE_EVENT, open);
+    }, []);
     const planned = new Set(s.planned ?? []);
     const alexandria = s.provider === "alexandria_arcgis";
     // the subject as the county records it: the analysed subject with the planned values swapped back
@@ -73,7 +85,7 @@ export function SubjectCard({ a, plan, options, onPlan }: Props) {
     ];
 
     return (
-        <section aria-labelledby="subject-heading" className="rounded-xl bg-primary shadow-xs ring-1 ring-secondary">
+        <section ref={cardRef} aria-labelledby="subject-heading" className="rounded-xl bg-primary shadow-xs ring-1 ring-secondary">
             <header className="flex flex-wrap items-start gap-3 border-b border-secondary p-5">
                 <FeaturedIcon icon={Home02} color="gray" theme="modern" size="lg" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">

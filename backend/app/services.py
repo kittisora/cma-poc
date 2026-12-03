@@ -292,11 +292,43 @@ def run_cma(session: Session, req: CMARequest, with_hints: bool = True) -> dict:
         "latest_transfer": latest_any.to_dict() if latest_any else None,
         "last_market_sale": last_market.to_dict() if last_market else None,
         "change_since_last_sale": change,
+        "estimate_blocker": estimate_blocker(subject, valuation.estimate, search, bool(req.plan)),
         "condition_evidence": condition_gaps,
         "warnings": warnings,
         "sources": [s.to_dict() for s in subject.sources],
         "timing_ms": round((time.perf_counter() - t0) * 1000, 1),
     }
+
+
+def estimate_blocker(subject: PropertyFacts, estimate: float | None, search: CompSearch,
+                     has_plan: bool) -> dict | None:
+    """Why there is no estimate, in plain words, and the next step (shown on the estimate card)."""
+    if estimate is not None:
+        return None
+    if subject.provider == "alexandria_arcgis" and not subject.above_grade_sf and not has_plan:
+        return {"kind": "no_public_sales",
+                "title": "City of Alexandria: records only",
+                "message": "The City of Alexandria publishes parcel records (address, land use, lot) but no house "
+                           "details or sales, so there are no Alexandria comps to price against. Valuations here "
+                           "will work once the MLS feed is connected.",
+                "action": None}
+    if not subject.above_grade_sf and not subject.total_finished_sf:
+        house = subject.dwelling_count == 0 and not any("too small for a house" in n for n in subject.notes)
+        return {"kind": "no_house" if house else "no_area",
+                "title": "No house details on record" if house else "No living area on record",
+                "message": (f"County records have no house details for this parcel (land use: "
+                            f"{subject.land_use or 'not recorded'}). To price a house here, describe the house to "
+                            "sell or build."
+                            if house else
+                            "The county record has no usable living area for this house. Enter its size "
+                            "(Describe house to sell / build) to price it."),
+                "action": "describe"}
+    if not search.eligible:
+        return {"kind": "no_comps", "title": "No comparable sales met the rules",
+                "message": "Widen the search under Find comparable sales (radius, period, area or living-area rule); "
+                           "suggestions are listed there.", "action": "widen"}
+    return {"kind": "no_method", "title": "Not enough data for an estimate",
+            "message": "Select comps and confirm the subject's living area.", "action": None}
 
 
 def condition_evidence_gaps(p: PropertyFacts) -> dict:

@@ -331,6 +331,13 @@ export interface Analysis {
     criteria: Criteria;
     plan: SubjectPlan | null;
     subject_permits: Permit[];
+    /** Why there is no estimate, and the next step; null when there is an estimate. */
+    estimate_blocker: null | {
+        kind: "no_public_sales" | "no_house" | "no_area" | "no_comps" | "no_method";
+        title: string;
+        message: string;
+        action: "describe" | "widen" | null;
+    };
     /** County values the planned house replaced (field -> county value). */
     county_values: Record<string, string | number | null> | null;
     search: {
