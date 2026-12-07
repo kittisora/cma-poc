@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { BarChartSquare02, Home02, MarkerPin02 } from "@untitledui/icons";
 
-const TITLE = "Welcome To Wakefield CMA Automation.";
+const TITLE = "Welcome To Genuario CMA Automation.";
 const SUBTITLE = "Find Comparable to Subjects Properties.";
 
 /** Types the title out letter by letter; shows it at once for people who turn off motion. */

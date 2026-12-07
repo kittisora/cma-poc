@@ -22,7 +22,12 @@ const COLS: Col[] = [
     { id: "price", label: "Price", value: (c) => c.sale.price },
     { id: "ag", label: "Above-grade sf", tooltip: "County assessor above-grade living area (SFLA).", value: (c) => c.property.above_grade_sf },
     { id: "ppsf", label: "$/AG sf", value: (c) => c.ppsf_above_grade },
-    { id: "tf", label: "Total fin. sf", tooltip: "Total finished area from the listing (agent input). Not in county records.", value: (c) => c.total_finished_sf },
+    {
+        id: "tf",
+        label: "Total fin. sf",
+        tooltip: "Total finished area from the listing (agent input). Not in county records.",
+        value: (c) => c.total_finished_sf,
+    },
     { id: "ppsf_tf", label: "$/TF sf", value: (c) => c.ppsf_total_finished },
     { id: "beds", label: "Beds", value: (c) => c.property.beds },
     { id: "baths", label: "Baths", value: (c) => (c.property.full_baths ?? 0) + 0.5 * (c.property.half_baths ?? 0) },
@@ -93,10 +98,15 @@ export function CompTable(p: Props) {
             <TableCard.Header
                 title="Comparable sales"
                 badge={p.comps.length < p.eligibleCount ? `top ${p.comps.length} of ${p.eligibleCount} eligible` : `${p.comps.length} eligible`}
-                description="Ranked by similarity to the subject; ranking never uses price. Checked rows are used in the valuation. Click a row to find it on the map."
+                description={
+                    <span className="print:hidden">
+                        Ranked by similarity to the subject; ranking never uses price. Checked rows are used in the valuation. Click a row to find it on the
+                        map.
+                    </span>
+                }
                 contentTrailing={
                     p.manual ? (
-                        <Button size="sm" color="secondary" onClick={p.onResetSelection}>
+                        <Button size="sm" color="secondary" className="print:hidden" onClick={p.onResetSelection}>
                             Reset to the top {p.maxResults}
                         </Button>
                     ) : (
@@ -122,7 +132,7 @@ export function CompTable(p: Props) {
                     {COLS.map((c) => (
                         <Table.Head key={c.id} id={c.id} label={c.label} tooltip={c.tooltip} allowsSorting isRowHeader={c.id === "address"} className="px-3" />
                     ))}
-                    <Table.Head id="why" label="Detail" className="px-3" />
+                    <Table.Head id="why" label="Detail" className="px-3 print:hidden" />
                 </Table.Header>
                 <Table.Body items={visible.map((c) => ({ ...c, id: c.sale_id }))}>
                     {(c) => (
@@ -147,12 +157,12 @@ export function CompTable(p: Props) {
                                 </span>
                             </Table.Cell>
                             <Table.Cell className="px-3">
-                                <div className="flex w-16 flex-col gap-1">
+                                <div className="flex w-16 flex-col gap-1 print:w-auto">
                                     <span className="text-xs font-semibold text-primary tabular-nums">{c.score.toFixed(0)}</span>
-                                    <ProgressBarBase value={c.score} />
+                                    <ProgressBarBase value={c.score} className="print:hidden" />
                                 </div>
                             </Table.Cell>
-                            <Table.Cell className="min-w-80 px-3 py-2.5">
+                            <Table.Cell className="min-w-80 px-3 py-2.5 print:min-w-[2.2in]">
                                 <div className="flex flex-col gap-0.5">
                                     <span className="font-medium text-primary">{c.address}</span>
                                     <span className="line-clamp-2 text-xs text-tertiary" title={c.reason}>
@@ -179,7 +189,7 @@ export function CompTable(p: Props) {
                             <Table.Cell className="px-3 tabular-nums">{c.property.year_built ?? "—"}</Table.Cell>
                             <Table.Cell className="px-3 tabular-nums">{num(c.property.lot_sf)}</Table.Cell>
                             <Table.Cell className="px-3 tabular-nums">{c.distance_miles?.toFixed(2) ?? "—"}</Table.Cell>
-                            <Table.Cell className="px-3">
+                            <Table.Cell className="px-3 print:hidden">
                                 <ButtonUtility
                                     size="xs"
                                     color="tertiary"
@@ -194,7 +204,7 @@ export function CompTable(p: Props) {
                 </Table.Body>
             </Table>
             {(rows.length > visible.length || showAll) && (
-                <div className="flex justify-center border-t border-secondary px-4 py-3">
+                <div className="flex justify-center border-t border-secondary px-4 py-3 print:hidden">
                     <Button size="sm" color="link-color" onClick={() => setShowAll(!showAll)}>
                         {showAll ? `Show the top ${LIMIT} and selected` : `Show all ${rows.length} ranked sales`}
                     </Button>
@@ -217,7 +227,7 @@ function TfInput({ comp, onCommit }: { comp: Comp; onCommit: (pin: string, v: nu
     };
     return (
         <input
-            className="w-20 rounded-md bg-primary px-2 py-1 text-sm text-primary tabular-nums shadow-xs ring-1 ring-primary outline-hidden ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand"
+            className="w-20 rounded-md bg-primary px-2 py-1 text-sm text-primary tabular-nums shadow-xs ring-1 ring-primary outline-hidden ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand print:w-14 print:px-0 print:shadow-none print:ring-0"
             inputMode="numeric"
             value={v}
             placeholder="enter"

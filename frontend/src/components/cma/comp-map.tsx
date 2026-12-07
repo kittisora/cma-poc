@@ -7,6 +7,7 @@ import "leaflet/dist/leaflet.css";
 import { Circle, CircleMarker, MapContainer, Marker, Tooltip, useMap } from "react-leaflet";
 import { Button } from "@/components/base/buttons/button";
 import { money } from "@/lib/format";
+import { PRINT_DONE_EVENT, PRINT_PREPARE_EVENT, type PrintPrepareDetail, tilesLoaded } from "@/lib/print";
 import type { Comp, Property } from "@/lib/types";
 import { BasemapLayers } from "./basemap-layers";
 
@@ -55,6 +56,30 @@ function Resize({ token }: { token: string }) {
     return null;
 }
 
+/** Before printing: re-measure at the print size, fit the subject and selected comps, and wait for the tiles. */
+function PrintSupport({ points }: { points: [number, number][] }) {
+    const map = useMap();
+    const key = JSON.stringify(points);
+    useEffect(() => {
+        const fit = () => {
+            map.invalidateSize({ animate: false });
+            if (points.length === 1) map.setView(points[0], 15, { animate: false });
+            else if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 16, animate: false });
+        };
+        const prepare = (e: Event) => {
+            fit();
+            (e as CustomEvent<PrintPrepareDetail>).detail?.waitFor(tilesLoaded(map.getContainer()));
+        };
+        window.addEventListener(PRINT_PREPARE_EVENT, prepare);
+        window.addEventListener(PRINT_DONE_EVENT, fit);
+        return () => {
+            window.removeEventListener(PRINT_PREPARE_EVENT, prepare);
+            window.removeEventListener(PRINT_DONE_EVENT, fit);
+        };
+    }, [map, key]); // eslint-disable-line react-hooks/exhaustive-deps
+    return null;
+}
+
 export default function CompMap({ subject, comps, radiusMiles, highlighted, onSelect }: Props) {
     const [expanded, setExpanded] = useState(false);
     const located = comps.filter((c) => c.lat !== null && c.lon !== null);
@@ -76,7 +101,10 @@ export default function CompMap({ subject, comps, radiusMiles, highlighted, onSe
     const others = located.length - selected.length;
 
     return (
-        <section aria-label="Map of the subject and comparable sales" className="overflow-hidden rounded-xl bg-primary shadow-xs ring-1 ring-secondary">
+        <section
+            aria-label="Map of the subject and comparable sales"
+            className="comp-map-card overflow-hidden rounded-xl bg-primary shadow-xs ring-1 ring-secondary"
+        >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-secondary px-4 py-2.5 text-xs text-tertiary">
                 <span className="inline-flex items-center gap-1.5">
                     <span className="flex size-4 items-center justify-center rounded-full bg-error-solid text-[9px] text-white">★</span> Subject
@@ -90,11 +118,11 @@ export default function CompMap({ subject, comps, radiusMiles, highlighted, onSe
                         <span className="size-2.5 rounded-full border-2 border-[#667085] bg-[#667085]/50" /> Other eligible sales ({others})
                     </span>
                 )}
-                <span className="hidden md:inline">Layers (top right): street map, Fairfax zoning, aerial</span>
+                <span className="hidden md:inline print:hidden">Layers (top right): street map, Fairfax zoning, aerial</span>
                 <Button
                     size="sm"
                     color="secondary"
-                    className="ml-auto"
+                    className="ml-auto print:hidden"
                     iconLeading={expanded ? Minimize01 : Maximize01}
                     aria-pressed={expanded}
                     onClick={() => setExpanded(!expanded)}
@@ -102,9 +130,10 @@ export default function CompMap({ subject, comps, radiusMiles, highlighted, onSe
                     {expanded ? "Smaller map" : "Expand map"}
                 </Button>
             </div>
-            <div className={expanded ? "isolate h-[calc(100dvh-10rem)] min-h-[32rem]" : "isolate h-[34rem]"} data-testid="comp-map">
+            <div className={expanded ? "comp-map isolate h-[calc(100dvh-10rem)] min-h-[32rem]" : "comp-map isolate h-[34rem]"} data-testid="comp-map">
                 <MapContainer center={[subject.lat, subject.lon]} zoom={15} scrollWheelZoom={expanded} style={{ height: "100%" }}>
                     <Resize token={String(expanded)} />
+                    <PrintSupport points={points} />
                     <BasemapLayers />
                     <FitBounds points={points} />
                     <Circle

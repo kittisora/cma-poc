@@ -67,3 +67,96 @@ input[type="search"]::-webkit-search-cancel-button {
 .recharts-surface path {
     outline: none;
 }
+
+/* ---------- Printing the CMA page (see src/lib/print.ts) ----------
+   Letter landscape with 0.4in margins leaves 10.2in; the content is laid out at a fixed 10in both on screen
+   while "print-mode" is on and on paper, so the map prints exactly as Leaflet measured and loaded it. */
+@page {
+    size: letter landscape;
+    margin: 0.4in;
+}
+
+html.print-mode #main,
+html.print-mode .cma-grid {
+    width: 10in;
+    max-width: 10in;
+}
+html.print-mode #main {
+    margin: 0;
+    padding: 0;
+}
+html.print-mode .cma-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+/* On paper the estimate comes first, then the subject, map and comps. */
+html.print-mode .cma-aside {
+    order: -1;
+}
+html.print-mode .comp-map {
+    height: 5.6in;
+    min-height: 0;
+}
+
+@media print {
+    html,
+    body {
+        background: #fff !important;
+    }
+    * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    #main,
+    .cma-grid {
+        width: 10in;
+        max-width: 10in;
+    }
+    #main {
+        margin: 0;
+        padding: 0;
+    }
+    .cma-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .cma-aside {
+        order: -1;
+        position: static !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    .comp-map {
+        height: 5.6in !important;
+        min-height: 0 !important;
+    }
+    /* Interactive controls are meaningless on paper. */
+    #main button,
+    .leaflet-control-zoom,
+    .leaflet-control-layers {
+        display: none !important;
+    }
+    /* Keep the map card and each table row whole (Chrome clips a split overflow-hidden card); start the comps
+       table on a fresh page, and let the table card grow instead of scrolling or clipping. */
+    .comp-map-card,
+    tr {
+        break-inside: avoid;
+    }
+    [data-testid="comp-table"],
+    [data-testid="comp-table"] .overflow-x-auto {
+        overflow: visible !important;
+    }
+    [data-testid="comp-table"] {
+        break-before: page;
+    }
+    [data-testid="comp-table"] :is(th, td, th *, td *) {
+        font-size: 10.5px !important;
+        line-height: 1.35 !important;
+    }
+    [data-testid="comp-table"] th,
+    [data-testid="comp-table"] td {
+        padding: 4px 5px !important;
+        height: auto !important;
+    }
+    .shadow-xs {
+        box-shadow: none !important;
+    }
+}

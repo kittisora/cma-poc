@@ -65,7 +65,7 @@ interface TableCardHeaderProps {
     /** The badge displayed next to the title. */
     badge?: ReactNode;
     /** The description of the table card header. */
-    description?: string;
+    description?: ReactNode;
     /** The content displayed after the title and badge. */
     contentTrailing?: ReactNode;
     /** The class name of the table card header. */

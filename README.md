@@ -1,6 +1,6 @@
 # CMA
 
-A comparative market analysis web app for a real estate team ("Wakefield CMA Automation"). Pick a property by area,
+A comparative market analysis web app for a real estate team ("Genuario CMA Automation"). Pick a property by area,
 subdivision, block and street in Fairfax County or the City of Alexandria, and the app:
 - finds recorded comparable sales on or before the valuation date
 - ranks them by similarity, with no regard to price

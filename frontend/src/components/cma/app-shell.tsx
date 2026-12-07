@@ -70,7 +70,7 @@ export function AppShell({ children }: PropsWithChildren) {
     const activeHref = NAV.find((n) => isActive(n.href, pathname))?.href;
 
     return (
-        <div className="flex min-h-dvh flex-col bg-secondary">
+        <div className="flex min-h-dvh flex-col bg-secondary print:min-h-0 print:bg-white">
             <a
                 href="#main"
                 className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -78,20 +78,22 @@ export function AppShell({ children }: PropsWithChildren) {
                 Skip to content
             </a>
 
-            <MobileNavigationHeader>
-                <aside className="flex h-full max-w-full flex-col gap-5 overflow-auto bg-primary pt-4">
-                    <div className="px-4">
-                        <UntitledLogo className="h-8" />
-                    </div>
-                    <NavList activeUrl={activeHref} items={NAV} />
-                    <div className="mt-auto flex flex-col gap-3 p-4">
-                        <StatusBadges />
-                        <ThemeToggle />
-                    </div>
-                </aside>
-            </MobileNavigationHeader>
+            <div className="contents print:hidden">
+                <MobileNavigationHeader>
+                    <aside className="flex h-full max-w-full flex-col gap-5 overflow-auto bg-primary pt-4">
+                        <div className="px-4">
+                            <UntitledLogo className="h-8" />
+                        </div>
+                        <NavList activeUrl={activeHref} items={NAV} />
+                        <div className="mt-auto flex flex-col gap-3 p-4">
+                            <StatusBadges />
+                            <ThemeToggle />
+                        </div>
+                    </aside>
+                </MobileNavigationHeader>
+            </div>
 
-            <header className="sticky top-0 z-30 border-b border-secondary bg-primary max-lg:hidden">
+            <header className="sticky top-0 z-30 border-b border-secondary bg-primary max-lg:hidden print:hidden">
                 <div className="mx-auto flex h-16 w-full max-w-[1760px] items-center gap-6 px-6">
                     <Link href="/" aria-label="CMA home" className="rounded-xs outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2">
                         <UntitledLogo className="h-8" />
@@ -127,7 +129,7 @@ export function AppShell({ children }: PropsWithChildren) {
                             County data terms
                         </a>
                     )}
-                    <span className="ml-auto inline-flex items-center gap-1">
+                    <span className="ml-auto inline-flex items-center gap-1 print:hidden">
                         <Stars02 className="size-3.5" aria-hidden="true" />
                         Ranking and pricing run in tested backend code; AI only explains.
                     </span>

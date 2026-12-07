@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronUp, Edit05, Sliders02, Stars02, Zap } from "@untitledui/icons";
+import { AlertTriangle, ChevronDown, ChevronUp, Edit05, Printer, Sliders02, Stars02, Zap } from "@untitledui/icons";
 import dynamic from "next/dynamic";
 import { EmptyState } from "@/components/application/empty-state/empty-state";
 import { LoadingIndicator } from "@/components/application/loading-indicator/loading-indicator";
 import { Tabs } from "@/components/application/tabs/tabs";
 import { BadgeWithIcon } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
+import { printCmaPage } from "@/lib/print";
 import type { Comp } from "@/lib/types";
 import { useCma } from "@/providers/cma-provider";
 import { cx } from "@/utils/cx";
@@ -69,7 +70,10 @@ export function CmaDashboard() {
 
     return (
         <div className="flex flex-col gap-6">
-            <section aria-label="Subject and valuation date" className="flex flex-col gap-4 rounded-xl bg-primary p-4 shadow-xs ring-1 ring-secondary md:p-5">
+            <section
+                aria-label="Subject and valuation date"
+                className="flex flex-col gap-4 rounded-xl bg-primary p-4 shadow-xs ring-1 ring-secondary md:p-5 print:hidden"
+            >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
                     <div className="flex-1">
                         <PropertyFinder current={cma.subject} onSelect={cma.chooseSubject} />
@@ -84,16 +88,36 @@ export function CmaDashboard() {
                             </BadgeWithIcon>
                         ) : null}
                     </div>
+                    {analysis && (
+                        <Button size="md" color="secondary" iconLeading={Printer} isDisabled={loading} onClick={() => void printCmaPage()}>
+                            Print comps & map
+                        </Button>
+                    )}
                 </div>
             </section>
 
+            {analysis && (
+                <header className="hidden border-b border-secondary pb-3 print:block">
+                    <h1 className="text-xl font-semibold text-primary">
+                        Comparative market analysis · {analysis.subject.address}, {analysis.subject.city} {analysis.subject.zip}
+                    </h1>
+                    <p className="text-sm text-tertiary">
+                        Valuation date {analysis.valuation_date} · {analysis.comps.filter((c) => c.selected).length} selected comparable sales · printed{" "}
+                        {new Date().toLocaleDateString()}
+                    </p>
+                </header>
+            )}
+
             {meta.data.sales === 0 && (
-                <Callout tone="warning" title="No data loaded yet">
-                    Run the data refresh (<code>scripts\refresh.ps1</code>) before searching.
-                </Callout>
+                <div className="print:hidden">
+                    <Callout tone="warning" title="No data loaded yet">
+                        Run the data refresh (<code>scripts\refresh.ps1</code>) before searching.
+                    </Callout>
+                </div>
             )}
             {cma.error && (
                 <Callout
+                    className="print:hidden"
                     tone="error"
                     title="Something went wrong"
                     role="alert"
@@ -115,18 +139,23 @@ export function CmaDashboard() {
             )}
 
             {analysis && (
-                <div className={cx("grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_500px]")} aria-busy={loading}>
+                <div
+                    className={cx("cma-grid grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_500px]")}
+                    aria-busy={loading}
+                >
                     <div className="flex min-w-0 flex-col gap-6">
                         <SubjectCard a={analysis} plan={cma.plan} options={meta.subject_options} onPlan={cma.setPlan} />
-                        <SearchExplanation
-                            a={analysis}
-                            onApplyHint={cma.applyHint}
-                            onScope={(area_scope) => cma.criteria && cma.changeCriteria({ ...cma.criteria, area_scope })}
-                            onLookback={(lookback_months) => cma.criteria && cma.changeCriteria({ ...cma.criteria, lookback_months })}
-                            onYearBuilt={(year_built_min, year_built_max) =>
-                                cma.criteria && cma.changeCriteria({ ...cma.criteria, year_built_min, year_built_max })
-                            }
-                        />
+                        <div className="print:hidden">
+                            <SearchExplanation
+                                a={analysis}
+                                onApplyHint={cma.applyHint}
+                                onScope={(area_scope) => cma.criteria && cma.changeCriteria({ ...cma.criteria, area_scope })}
+                                onLookback={(lookback_months) => cma.criteria && cma.changeCriteria({ ...cma.criteria, lookback_months })}
+                                onYearBuilt={(year_built_min, year_built_max) =>
+                                    cma.criteria && cma.changeCriteria({ ...cma.criteria, year_built_min, year_built_max })
+                                }
+                            />
+                        </div>
                         <CompMap
                             subject={analysis.subject}
                             comps={analysis.comps}
@@ -148,17 +177,20 @@ export function CmaDashboard() {
                             onTotalFinished={cma.saveTotalFinished}
                             onOpenDetail={setDetail}
                         />
-                        <PpsfChart a={analysis} highlighted={cma.highlighted} onHighlight={cma.setHighlighted} />
+                        <div className="print:hidden">
+                            <PpsfChart a={analysis} highlighted={cma.highlighted} onHighlight={cma.setHighlighted} />
+                        </div>
                     </div>
 
                     <aside
                         aria-label="Valuation and report"
-                        className="flex min-w-0 flex-col gap-4 *:shrink-0 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:self-start xl:overflow-y-auto xl:pb-2"
+                        className="cma-aside flex min-w-0 flex-col gap-4 *:shrink-0 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:self-start xl:overflow-y-auto xl:pb-2"
                     >
                         <EstimateSummary a={analysis} aiEnabled={meta.ai_enabled} onAskAi={() => setAskOpen(true)} />
 
                         {analysis.warnings.length > 0 && (
                             <Callout
+                                className="print:hidden"
                                 tone="warning"
                                 title={`${analysis.warnings.length} note${analysis.warnings.length > 1 ? "s" : ""} on data and method`}
                                 actions={
@@ -183,7 +215,7 @@ export function CmaDashboard() {
                             </Callout>
                         )}
 
-                        <div className="rounded-xl bg-primary p-4 shadow-xs ring-1 ring-secondary">
+                        <div className="rounded-xl bg-primary p-4 shadow-xs ring-1 ring-secondary print:hidden">
                             <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(String(k))}>
                                 <Tabs.List
                                     type="button-minimal"
