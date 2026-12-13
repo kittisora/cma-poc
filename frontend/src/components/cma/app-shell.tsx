@@ -2,7 +2,7 @@
 
 import type { PropsWithChildren } from "react";
 import { useEffect, useState } from "react";
-import { BarChartSquare02, Calculator, Database02, Moon01, Stars02, Sun, Tool02 } from "@untitledui/icons";
+import { BarChartSquare02, Calculator, Database02, Map01, Moon01, Stars02, Sun, Tool02 } from "@untitledui/icons";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -20,6 +20,7 @@ import { useCma } from "@/providers/cma-provider";
 const NAV: (NavItemType & { href: string })[] = [
     { label: "CMA", href: "/", icon: BarChartSquare02 },
     { label: "Permits", href: "/permits", icon: Tool02 },
+    { label: "Land finder", href: "/land", icon: Map01 },
     { label: "Workbook check", href: "/workbook", icon: Calculator },
     { label: "Data & sources", href: "/data", icon: Database02 },
 ];

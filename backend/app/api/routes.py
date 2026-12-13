@@ -30,6 +30,7 @@ from ..valuation.workbook import regression_report
 from ..workbook_subject import get_saved_subject, property_report, save_subject
 from ..fieldmap import FIELD_MAP
 from .. import coverage
+from ..land import find_land
 from ..util.dates import today_local
 
 router = APIRouter(prefix="/api")
@@ -167,6 +168,24 @@ def permits(area: str | None = None, subdivision: str | None = None, block: str 
     t0 = time.perf_counter()
     out = repo.search_permits(session, subdivision, block, [s for s in (street or []) if s.strip()], zip or None,
                               stage, kind, new_only, since, max(1, min(limit, 5000)), area)
+    return {**out, "timing_ms": round((time.perf_counter() - t0) * 1000, 1)}
+
+
+@router.get("/land")
+def land(kind: str = Query("vacant", pattern="^(vacant|teardown|all)$"), zip: str | None = None,
+         area: str | None = None, subdivision: str | None = None, block: str | None = None,
+         street: list[str] | None = Query(None), min_lot_sf: int | None = Query(None, ge=0),
+         max_lot_sf: int | None = Query(None, ge=0), hide_unbuildable: bool = True, hide_no_sewer: bool = True,
+         hide_tax_exempt: bool = True, residential_only: bool = True,
+         max_building_share: float = Query(0.30, gt=0, le=1), built_before: int = Query(1965, ge=1700, le=2100),
+         limit: int = 2000, session: Session = Depends(get_session)):
+    """Land Finder: vacant lots that can be built on, and teardown / rebuild candidates (county records)."""
+    t0 = time.perf_counter()
+    out = find_land(session, kind=kind, zip_code=zip or None, area=area, subdivision=subdivision, block=block,
+                    streets=[s for s in (street or []) if s.strip()], min_lot_sf=min_lot_sf or None,
+                    max_lot_sf=max_lot_sf or None, hide_unbuildable=hide_unbuildable, hide_no_sewer=hide_no_sewer,
+                    hide_tax_exempt=hide_tax_exempt, residential_only=residential_only,
+                    max_building_share=max_building_share, built_before=built_before, limit=max(1, min(limit, 5000)))
     return {**out, "timing_ms": round((time.perf_counter() - t0) * 1000, 1)}
 
 

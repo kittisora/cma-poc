@@ -6,6 +6,8 @@ import type {
     Coverage,
     CoverageJob,
     LookupResult,
+    LandFilter,
+    LandSearch,
     Meta,
     PermitSearch,
     PermitStage,
@@ -75,6 +77,27 @@ export const api = {
     permits: (f: AreaFilter & { stage?: PermitStage | null; kind?: string | null; new_only?: boolean }, signal?: AbortSignal) =>
         request<PermitSearch>(
             `/api/permits?${qs({ area: f.area, subdivision: f.subdivision, block: f.block, street: f.streets, stage: f.stage, kind: f.kind, new_only: f.new_only })}`,
+            { signal },
+        ),
+    land: (f: AreaFilter & LandFilter, signal?: AbortSignal) =>
+        request<LandSearch>(
+            `/api/land?${qs({
+                kind: f.kind,
+                zip: f.zip,
+                area: f.area,
+                subdivision: f.subdivision,
+                block: f.block,
+                street: f.streets,
+                min_lot_sf: f.min_lot_sf,
+                max_lot_sf: f.max_lot_sf,
+                // qs drops false values, so send the switches as strings
+                hide_unbuildable: String(f.hide_unbuildable),
+                hide_no_sewer: String(f.hide_no_sewer),
+                hide_tax_exempt: String(f.hide_tax_exempt),
+                residential_only: String(f.residential_only),
+                max_building_share: f.max_building_share,
+                built_before: f.built_before,
+            })}`,
             { signal },
         ),
     analyze: (req: CMARequest, signal?: AbortSignal) => request<Analysis>("/api/cma/analyze", { method: "POST", body: JSON.stringify(req), signal }),

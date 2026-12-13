@@ -144,6 +144,84 @@ export interface PermitSearch {
     };
 }
 
+/** A vacant lot or teardown candidate from the Land Finder (county public records). */
+export interface LandParcel {
+    pin: string;
+    kind: "vacant" | "teardown";
+    provider: string;
+    jurisdiction: string;
+    address: string | null;
+    city: string | null;
+    zip: string | null;
+    lat: number | null;
+    lon: number | null;
+    subdivision: string | null;
+    area: string | null;
+    legal_description: string | null;
+    land_use: string | null;
+    property_type: string | null;
+    lot_sf: number | null;
+    lot_acres: number | null;
+    zoning: string | null;
+    density_per_acre: number | null;
+    min_lot_sf: number | null;
+    potential_homes: number | null;
+    buildable: "yes" | "no" | "unknown";
+    buildable_note: string | null;
+    water: Utility;
+    sewer: Utility;
+    gas: Utility;
+    street: string | null;
+    tax_exempt: boolean | null;
+    assessed_land: number | null;
+    assessed_building: number | null;
+    assessed_total: number | null;
+    assessed_tax_year: number | null;
+    building_share: number | null;
+    year_built: number | null;
+    house_sf: number | null;
+    owner: string | null;
+    owner_mailing: string | null;
+    owner_elsewhere: boolean | null;
+    last_sale_date: string | null;
+    last_sale_price: number | null;
+    permit_stage: PermitStage | null;
+    record_url: string | null;
+}
+
+export type Utility = "available" | "connected" | "none" | null;
+
+export interface LandSearch {
+    total: number;
+    results: LandParcel[];
+    timing_ms: number;
+    summary: {
+        vacant: number;
+        teardown: number;
+        marked_buildable: number;
+        with_sewer: number;
+        potential_homes: number;
+        with_owner: number;
+        open_permits: number;
+        no_location: number;
+        by_zip: Record<string, number>;
+        excluded: Record<string, number>;
+    };
+}
+
+export interface LandFilter {
+    kind: "vacant" | "teardown" | "all";
+    zip?: string | null;
+    min_lot_sf?: number | null;
+    max_lot_sf?: number | null;
+    hide_unbuildable: boolean;
+    hide_no_sewer: boolean;
+    hide_tax_exempt: boolean;
+    residential_only: boolean;
+    max_building_share: number;
+    built_before: number;
+}
+
 export interface AreaOption {
     name: string;
     count: number;
