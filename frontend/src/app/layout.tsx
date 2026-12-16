@@ -11,7 +11,7 @@ import { cx } from "@/utils/cx";
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 
 export const metadata: Metadata = {
-    title: { default: "CMA", template: "%s · CMA" },
+    title: { default: "Genuario CMA", template: "%s · Genuario CMA" },
     description: "Comparative market analysis: comps, pricing and branded reports.",
     robots: { index: false, follow: false },
 };

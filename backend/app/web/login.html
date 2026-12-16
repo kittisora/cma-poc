@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0e264e">
+<title>Sign in · Genuario CMA</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --blue-950: #0b1f42; --blue-900: #10306a; --blue-800: #184894; --blue-700: #1a58b6;
+    --blue-600: #206cdc; --blue-500: #2f84f8; --blue-200: #aecffb; --blue-100: #d6e7fd; --blue-50: #eef5fe;
+    --ink: #101828; --muted: #475467; --line: #d0d5dd; --error: #b42318; --error-bg: #fef3f2;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(60rem 40rem at 10% -10%, rgba(47, 132, 248, .45), transparent 60%),
+      radial-gradient(50rem 40rem at 110% 110%, rgba(122, 175, 249, .35), transparent 60%),
+      linear-gradient(135deg, var(--blue-950) 0%, var(--blue-900) 45%, var(--blue-700) 100%);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* a faint street-grid pattern */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .09;
+    background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+  }
+  .shell {
+    position: relative; width: 100%; max-width: 1040px; display: grid; grid-template-columns: 1.1fr 1fr;
+    border-radius: 24px; overflow: hidden; background: rgba(255, 255, 255, .06);
+    box-shadow: 0 30px 80px rgba(3, 12, 32, .45), inset 0 0 0 1px rgba(255, 255, 255, .12);
+    backdrop-filter: blur(6px);
+  }
+  .intro { padding: 56px 48px; color: #fff; display: flex; flex-direction: column; gap: 28px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 18px; letter-spacing: .2px; }
+  .brand svg { width: 40px; height: 40px; flex: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.25)); }
+  .intro h1 { margin: 0; font-size: 40px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
+  .intro h1 span { color: var(--blue-200); }
+  .intro p { margin: 0; font-size: 17px; line-height: 1.6; color: var(--blue-100); max-width: 30rem; }
+  .features { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .features li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; color: #e6effd; line-height: 1.45; }
+  .features b { color: #fff; font-weight: 600; }
+  .dot { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+         background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  .dot svg { width: 16px; height: 16px; }
+  .card { background: #fff; padding: 56px 48px; display: flex; flex-direction: column; justify-content: center; gap: 24px; }
+  .card h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .card .sub { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+  form { display: grid; gap: 18px; }
+  label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: #344054; }
+  .field { position: relative; }
+  input[type=text], input[type=password] {
+    width: 100%; height: 46px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; outline: none;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .05); transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus { border-color: var(--blue-500); box-shadow: 0 0 0 4px rgba(47, 132, 248, .18); }
+  .field input[type=password], .field input.pw { padding-right: 64px; }
+  .toggle {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 34px; padding: 0 10px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--blue-700); font: inherit; font-size: 13px;
+    font-weight: 600; cursor: pointer;
+  }
+  .toggle:hover { background: var(--blue-50); }
+  .toggle:focus-visible, button[type=submit]:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+  button[type=submit] {
+    height: 48px; border: 0; border-radius: 10px; font: inherit; font-size: 16px; font-weight: 600; color: #fff;
+    cursor: pointer; background: linear-gradient(180deg, var(--blue-500), var(--blue-600));
+    box-shadow: 0 1px 2px rgba(16,24,40,.1), inset 0 -2px 0 rgba(0,0,0,.12), 0 8px 20px rgba(32, 108, 220, .35);
+    transition: transform .08s, filter .15s;
+  }
+  button[type=submit]:hover { filter: brightness(1.06); }
+  button[type=submit]:active { transform: translateY(1px); }
+  button[type=submit][disabled] { filter: saturate(.6) brightness(.95); cursor: progress; }
+  .error {
+    display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px;
+    background: var(--error-bg); color: var(--error); font-size: 14px; line-height: 1.4;
+    box-shadow: inset 0 0 0 1px #fecdca;
+  }
+  .error[hidden] { display: none; }
+  .foot { font-size: 13px; color: #667085; line-height: 1.5; margin: 0; }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns: 1fr; max-width: 480px; }
+    .intro { padding: 36px 28px 28px; gap: 18px; }
+    .intro h1 { font-size: 30px; }
+    .features { display: none; }
+    .card { padding: 32px 28px 36px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="shell">
+  <section class="intro" aria-label="About">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#fff"/><path d="M7 15.5 16 8l9 7.5V24a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z" fill="none" stroke="#206cdc" stroke-width="2" stroke-linejoin="round"/><path d="m10.5 21 3.5-3.5 2.5 2 4.5-4.5" fill="none" stroke="#206cdc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Genuario CMA
+    </div>
+    <div>
+      <h1>Welcome To <span>Genuario CMA</span></h1>
+    </div>
+    <p>Comparative market analysis for Fairfax County and the City of Alexandria, built on the official public records.</p>
+    <ul class="features">
+      <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></span><span><b>Comps &amp; pricing in seconds</b><br>Recorded sales ranked, adjusted and priced, with a printable comps list and map.</span></li>
+      <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span><span><b>Land finder</b><br>Buildable vacant lots and teardown candidates, with owners and county records.</span></li>
+      <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span><span><b>Permits &amp; branded reports</b><br>What's being built nearby, and client-ready PDF, Word and Excel reports.</span></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="signin-title">
+    <div>
+      <h2 id="signin-title">Sign in</h2>
+      <p class="sub">Use your team username and password.</p>
+    </div>
+    <div class="error" role="alert" {{error_hidden}}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
+      <span>{{error}}</span>
+    </div>
+    <form method="post" action="/api/login" id="login">
+      <input type="hidden" name="next" value="{{next}}">
+      <label>Username
+        <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="{{username}}" autofocus>
+      </label>
+      <label>Password
+        <span class="field">
+          <input type="password" name="password" id="password" autocomplete="current-password" required>
+          <button type="button" class="toggle" id="toggle" aria-controls="password" aria-pressed="false">Show</button>
+        </span>
+      </label>
+      <button type="submit" id="submit">Sign in</button>
+    </form>
+    <p class="foot">You'll stay signed in on this device for 14 days. Data: Fairfax County and City of Alexandria public records. Not an appraisal.</p>
+  </section>
+</main>
+<script>
+  (function () {
+    var pw = document.getElementById("password"), t = document.getElementById("toggle");
+    t.addEventListener("click", function () {
+      var show = pw.type === "password";
+      pw.type = show ? "text" : "password";
+      pw.classList.toggle("pw", show);
+      t.textContent = show ? "Hide" : "Show";
+      t.setAttribute("aria-pressed", String(show));
+      pw.focus();
+    });
+    var user = document.querySelector("input[name=username]");
+    if (user.value) pw.focus();
+    document.getElementById("login").addEventListener("submit", function () {
+      var b = document.getElementById("submit");
+      b.disabled = true; b.textContent = "Signing in…";
+    });
+  })();
+</script>
+</body>
+</html>

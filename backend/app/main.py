@@ -7,17 +7,16 @@ Serves the JSON API under /api and, when frontend/out exists, the exported Next.
 
 from __future__ import annotations
 
-import base64
 import logging
-import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from . import auth
 from .api.routes import router
 from .config import get_settings
 from .migrate import upgrade_db
@@ -39,23 +38,8 @@ def create_app(run_migrations: bool = True) -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
                        allow_methods=["*"], allow_headers=["*"], expose_headers=["Content-Disposition", "X-CMA-Fingerprint"])
     if settings.app_password:
-        expected = (settings.app_username, settings.app_password)
-
-        @app.middleware("http")
-        async def basic_auth(request: Request, call_next):
-            if request.url.path == "/api/health":
-                return await call_next(request)
-            header = request.headers.get("authorization", "")
-            if header.lower().startswith("basic "):
-                try:
-                    user, _, pwd = base64.b64decode(header[6:]).decode().partition(":")
-                    if secrets.compare_digest(user.encode(), expected[0].encode()) and \
-                            secrets.compare_digest(pwd.encode(), expected[1].encode()):
-                        return await call_next(request)
-                except (ValueError, UnicodeDecodeError):
-                    pass
-            return Response("Authentication required", status_code=401,
-                            headers={"WWW-Authenticate": 'Basic realm="CMA"'})
+        # sign-in page + session cookie (HTTP Basic still works for scripts)
+        auth.install(app, settings.app_username, settings.app_password)
 
     app.include_router(router)
 

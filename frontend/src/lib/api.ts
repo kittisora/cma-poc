@@ -45,6 +45,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         ...init,
         headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
+    if (res.status === 401 && typeof window !== "undefined") {
+        // signed out or the session expired: back to the sign-in page, then return here
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        throw new ApiError(401, "Please sign in again.");
+    }
     if (!res.ok) {
         let msg = res.statusText;
         try {
@@ -141,6 +146,11 @@ export async function downloadReport(format: "pdf" | "xlsx", body: unknown): Pro
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
+    if (res.status === 401 && typeof window !== "undefined") {
+        // signed out or the session expired: back to the sign-in page, then return here
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        throw new ApiError(401, "Please sign in again.");
+    }
     if (!res.ok) {
         let msg = res.statusText;
         try {

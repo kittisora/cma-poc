@@ -22,7 +22,10 @@ export function PageHeader({ title, description, crumb, actions }: PageHeaderPro
             )}
             <SectionHeader.Group>
                 <div className="flex flex-1 flex-col gap-1">
-                    <h1 className="text-display-xs font-semibold text-primary">{title}</h1>
+                    <h1 className="flex items-center gap-3 text-display-xs font-semibold text-primary">
+                        <span className="h-7 w-1.5 rounded-full bg-gradient-to-b from-brand-500 to-brand-700" aria-hidden="true" />
+                        {title}
+                    </h1>
                     {description && <SectionHeader.Subheading className="max-w-4xl text-md">{description}</SectionHeader.Subheading>}
                 </div>
                 {actions && <SectionHeader.Actions>{actions}</SectionHeader.Actions>}

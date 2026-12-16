@@ -1,13 +1,12 @@
 "use client";
 
-import type { PropsWithChildren } from "react";
+import type { FC, PropsWithChildren } from "react";
 import { useEffect, useState } from "react";
-import { BarChartSquare02, Calculator, Database02, Map01, Moon01, Stars02, Sun, Tool02 } from "@untitledui/icons";
+import { BarChartSquare02, Calculator, Database02, LogOut01, Map01, Moon01, Stars02, Sun, Tool02 } from "@untitledui/icons";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MobileNavigationHeader } from "@/components/application/app-navigation/base-components/mobile-header";
-import { NavButton } from "@/components/application/app-navigation/base-components/nav-button";
 import { NavList } from "@/components/application/app-navigation/base-components/nav-list";
 import type { NavItemType } from "@/components/application/app-navigation/config";
 import { BadgeWithDot } from "@/components/base/badges/badges";
@@ -25,13 +24,27 @@ const NAV: (NavItemType & { href: string })[] = [
     { label: "Data & sources", href: "/data", icon: Database02 },
 ];
 
-const ThemeToggle = () => {
+const ThemeToggle = ({ onDark = false }: { onDark?: boolean }) => {
     const { resolvedTheme, setTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
     useEffect(() => {
         setMounted(true);
     }, []);
     const dark = mounted && resolvedTheme === "dark";
+    if (onDark) {
+        const Icon = dark ? Sun : Moon01;
+        return (
+            <button
+                type="button"
+                aria-label={dark ? "Light mode" : "Dark mode"}
+                title={dark ? "Light mode" : "Dark mode"}
+                onClick={() => setTheme(dark ? "light" : "dark")}
+                className="flex size-9 items-center justify-center rounded-lg text-white/80 outline-white transition hover:bg-white/10 hover:text-white focus-visible:outline-2"
+            >
+                <Icon className="size-5" aria-hidden="true" />
+            </button>
+        );
+    }
     return (
         <ButtonUtility
             size="sm"
@@ -44,9 +57,24 @@ const ThemeToggle = () => {
     );
 };
 
-const StatusBadges = () => {
+const StatusBadges = ({ onDark = false }: { onDark?: boolean }) => {
     const { meta } = useCma();
     if (!meta) return null;
+    if (onDark) {
+        const pill = "inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-white/90 ring-1 ring-white/20";
+        return (
+            <div className="flex flex-wrap items-center gap-2">
+                <span className={pill} title={meta.provider.attribution}>
+                    <span className="size-1.5 rounded-full bg-brand-300" aria-hidden="true" />
+                    Public records · latest sale {meta.data.latest_sale_date ?? "—"}
+                </span>
+                <span className={pill}>
+                    <span className={`size-1.5 rounded-full ${meta.ai_enabled ? "bg-success-400" : "bg-white/50"}`} aria-hidden="true" />
+                    {meta.ai_enabled ? `AI · ${PROVIDER_LABEL[meta.ai_provider ?? ""] ?? ""} ${meta.ai_model}` : "AI off"}
+                </span>
+            </div>
+        );
+    }
     return (
         <div className="flex flex-wrap items-center gap-2">
             <Tooltip title="Data source" description={meta.provider.attribution} placement="bottom">
@@ -71,7 +99,7 @@ export function AppShell({ children }: PropsWithChildren) {
     const activeHref = NAV.find((n) => isActive(n.href, pathname))?.href;
 
     return (
-        <div className="flex min-h-dvh flex-col bg-secondary print:min-h-0 print:bg-white">
+        <div className="app-bg flex min-h-dvh flex-col print:min-h-0 print:bg-white">
             <a
                 href="#main"
                 className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -88,31 +116,55 @@ export function AppShell({ children }: PropsWithChildren) {
                         <NavList activeUrl={activeHref} items={NAV} />
                         <div className="mt-auto flex flex-col gap-3 p-4">
                             <StatusBadges />
-                            <ThemeToggle />
+                            <div className="flex items-center gap-2">
+                                <ThemeToggle />
+                                <a href="/logout" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:text-primary">
+                                    <LogOut01 className="size-4" aria-hidden="true" />
+                                    Sign out
+                                </a>
+                            </div>
                         </div>
                     </aside>
                 </MobileNavigationHeader>
             </div>
 
-            <header className="sticky top-0 z-30 border-b border-secondary bg-primary max-lg:hidden print:hidden">
-                <div className="mx-auto flex h-16 w-full max-w-[1760px] items-center gap-6 px-6">
-                    <Link href="/" aria-label="CMA home" className="rounded-xs outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2">
-                        <UntitledLogo className="h-8" />
+            <header className="sticky top-0 z-30 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700 shadow-lg shadow-brand-950/20 max-lg:hidden print:hidden">
+                <div className="mx-auto flex h-16 w-full max-w-[1760px] items-center gap-8 px-6">
+                    <Link href="/" aria-label="Genuario CMA home" className="rounded-md outline-white focus-visible:outline-2 focus-visible:outline-offset-4">
+                        <UntitledLogo className="h-9" tone="light" />
                     </Link>
                     <nav aria-label="Sections">
-                        <ul className="flex items-center gap-0.5">
-                            {NAV.map((item) => (
-                                <li key={item.href}>
-                                    <NavButton current={activeHref === item.href} href={item.href} icon={item.icon} label={item.label}>
-                                        {item.label}
-                                    </NavButton>
-                                </li>
-                            ))}
+                        <ul className="flex items-center gap-1">
+                            {NAV.map((item) => {
+                                const current = activeHref === item.href;
+                                const Icon = item.icon as FC<{ className?: string }> | undefined;
+                                return (
+                                    <li key={item.href}>
+                                        <Link
+                                            href={item.href}
+                                            aria-current={current ? "page" : undefined}
+                                            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold outline-white transition focus-visible:outline-2 ${
+                                                current ? "bg-white text-brand-800 shadow-sm" : "text-white/80 hover:bg-white/10 hover:text-white"
+                                            }`}
+                                        >
+                                            {Icon && <Icon className="size-4.5" aria-hidden="true" />}
+                                            {item.label}
+                                        </Link>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </nav>
-                    <div className="ml-auto flex items-center gap-3">
-                        <StatusBadges />
-                        <ThemeToggle />
+                    <div className="ml-auto flex items-center gap-2">
+                        <StatusBadges onDark />
+                        <ThemeToggle onDark />
+                        <a
+                            href="/logout"
+                            className="ml-1 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-white/85 outline-white ring-1 ring-white/25 transition hover:bg-white/10 hover:text-white focus-visible:outline-2"
+                        >
+                            <LogOut01 className="size-4" aria-hidden="true" />
+                            Sign out
+                        </a>
                     </div>
                 </div>
             </header>
@@ -121,7 +173,7 @@ export function AppShell({ children }: PropsWithChildren) {
                 {children}
             </div>
 
-            <footer className="border-t border-secondary bg-primary">
+            <footer className="border-t-2 border-brand-600 bg-primary">
                 <div className="mx-auto flex w-full max-w-[1760px] flex-wrap items-center gap-x-2 gap-y-1 px-4 py-4 text-xs text-tertiary md:px-6">
                     <span>Data: Fairfax County and City of Alexandria, Virginia public records via ArcGIS Online.</span>
                     <span>Not MLS data. Not an appraisal.</span>
